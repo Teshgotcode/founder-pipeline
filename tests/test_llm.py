@@ -54,6 +54,33 @@ def test_openai_compatible_request_shape(monkeypatch):
     assert seen["body"]["messages"][1] == {"role": "user", "content": "hello"}
 
 
+def test_openai_compatible_default_base(monkeypatch):
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url"] = str(request.url)
+        return httpx.Response(
+            200, json={"choices": [{"message": {"role": "assistant", "content": "hi"}}]}
+        )
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    llm = LLM(
+        {"provider": "openai-compatible", "model": "test-model"},
+        transport=httpx.MockTransport(handler),
+    )
+    llm.chat("s", [{"role": "user", "content": "x"}])
+    # default base_url is the full prefix up to /chat/completions
+    assert seen["url"] == "https://api.openai.com/v1/chat/completions"
+
+
+def test_mock_fixture_by_step():
+    llm = LLM({"provider": "mock"})
+    q = llm.chat("s", [], step="idea.interview")
+    assert q.startswith("Question")  # one question first, then the artifact
+    artifact = llm.chat("s", [{"role": "user", "content": "answer"}], step="idea.interview")
+    assert "## Who has it" in artifact
+
+
 def test_mock_scripted_responses():
     llm = LLM({"provider": "mock", "mock_responses": ["first", "second"]})
     assert llm.chat("s", [{"role": "user", "content": "q"}]) == "first"

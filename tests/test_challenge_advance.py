@@ -28,12 +28,27 @@ def test_gate_reports_missing_challenge(tmp_path):
     assert "missing" in res.output
 
 
-def test_challenge_with_answers_file_then_advance(tmp_path):
+def test_idea_stage_challenge_then_advance(tmp_path):
     ws = _init(tmp_path)
     answers = tmp_path / "answers.yaml"
-    answers.write_text("- They will not pay.\n- Existing tools already solve it.\n")
+    answers.write_text("- I build integrations by hand.\n")
+    for cmd in (["idea", "interview"], ["idea", "prototype"], ["idea", "test"]):
+        res = runner.invoke(app, [*cmd, "--workspace", str(ws), "--answers-file", str(answers)])
+        assert res.exit_code == 0, res.output
+    for i in range(5):
+        res = runner.invoke(
+            app,
+            ["idea", "log", "--who", f"tester {i}", "--has-problem", "y",
+             "--would-use", "y", "--workspace", str(ws)],
+        )
+        assert res.exit_code == 0, res.output
+    res = runner.invoke(app, ["idea", "verdict", "yes", "--reason", "testers want it", "--workspace", str(ws)])
+    assert res.exit_code == 0, res.output
+
+    challenge_answers = tmp_path / "challenge.yaml"
+    challenge_answers.write_text("- They will not pay.\n- Existing tools already solve it.\n")
     res = runner.invoke(
-        app, ["challenge", "--workspace", str(ws), "--answers-file", str(answers)]
+        app, ["challenge", "--workspace", str(ws), "--answers-file", str(challenge_answers)]
     )
     assert res.exit_code == 0, res.output
 

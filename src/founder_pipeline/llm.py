@@ -1,31 +1,19 @@
 """LLM providers: anthropic, openai-compatible, and a deterministic mock."""
 
 import os
+from pathlib import Path
 
 import httpx
 from dotenv import load_dotenv
 
+from .mock_fixtures import FIXTURES, QUESTIONS
 from .session import ARTIFACT_CLOSE, ARTIFACT_OPEN
-
-load_dotenv()
 
 _DEFAULT_BASE = {
     "anthropic": "https://api.anthropic.com",
-    "openai-compatible": "https://api.openai.com",
+    # base_url is the full prefix up to /chat/completions
+    "openai-compatible": "https://api.openai.com/v1",
 }
-
-# Built-in mock artifact for challenge runs: two counterarguments in the exact
-# format the prompt and gates expect.
-_CHALLENGE_ARTIFACT = (
-    "### Counterargument 1\n"
-    "You have not shown anyone wants this. Kill criteria: fewer than three of "
-    "your testers describe the problem as painful. Evidence that would change "
-    "my mind: testers describe the problem unprompted and ask when they can use it.\n"
-    "### Counterargument 2\n"
-    "An existing tool probably already covers your one core feature. Kill "
-    "criteria: testers say they solve this inside something they already pay "
-    "for. Evidence that would change my mind: testers describe workarounds they hate."
-)
 
 
 class LLM:
@@ -37,25 +25,26 @@ class LLM:
         self._pos = 0
         self._client = httpx.Client(transport=transport, timeout=120.0)
 
-    def chat(self, system: str, messages: list[dict]) -> str:
+    def chat(self, system: str, messages: list[dict], step: str | None = None) -> str:
         if self.provider == "mock":
-            return self._mock_chat(system, messages)
+            return self._mock_chat(messages, step)
         if self.provider == "anthropic":
             return self._anthropic_chat(system, messages)
         return self._openai_chat(system, messages)
 
-    def _mock_chat(self, system: str, messages: list[dict]) -> str:
+    def _mock_chat(self, messages: list[dict], step: str | None) -> str:
         if self._script:
             item = self._script[min(self._pos, len(self._script) - 1)]
             self._pos += 1
             return item
-        # Built-in deterministic generator: an immediate artifact for challenge
-        # runs (their system prompt mentions counterarguments), otherwise a
-        # short question loop that terminates after two founder answers.
+        fixture = FIXTURES.get(step or "")
         n_user = sum(1 for m in messages if m["role"] == "user")
-        last = messages[-1]["content"] if messages else ""
-        if "counterargument" in (system + last).lower():
-            return f"{ARTIFACT_OPEN}\n{_CHALLENGE_ARTIFACT}\n{ARTIFACT_CLOSE}"
+        if fixture is not None:
+            # Ask one question first so the session loop is exercised.
+            if n_user == 0:
+                return QUESTIONS.get(step or "", "Question 1: Tell me more.")
+            return f"{ARTIFACT_OPEN}\n{fixture}\n{ARTIFACT_CLOSE}"
+        # Unregistered step: short question loop ending in a generic artifact.
         if n_user >= 2:
             return (
                 f"{ARTIFACT_OPEN}\n"
@@ -98,3 +87,14 @@ class LLM:
         )
         r.raise_for_status()
         return r.json()["choices"][0]["message"]["content"]
+
+
+def build_llm(ws: Path) -> LLM:
+    """Build the LLM from the workspace config, loading .env from ws (then cwd)."""
+    from .state import load_config
+
+    for env_file in (Path(ws) / ".env", Path.cwd() / ".env"):
+        if env_file.is_file():
+            load_dotenv(env_file)
+            break
+    return LLM(load_config(Path(ws)))

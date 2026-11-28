@@ -15,7 +15,9 @@ def extract_artifact(text: str) -> str | None:
     return rest.strip()
 
 
-def run_session(llm, system: str, answers: list[str] | None = None, max_turns: int = 12) -> str:
+def run_session(
+    llm, system: str, answers: list[str] | None = None, max_turns: int = 12, step: str | None = None
+) -> str:
     """Run the question loop and return the final artifact text.
 
     answers: pre-supplied founder answers for non-interactive runs. None means
@@ -23,7 +25,7 @@ def run_session(llm, system: str, answers: list[str] | None = None, max_turns: i
     """
     messages: list[dict] = []
     for _ in range(max_turns):
-        reply = llm.chat(system, messages)
+        reply = llm.chat(system, messages, step=step)
         artifact = extract_artifact(reply)
         if artifact is not None:
             return artifact

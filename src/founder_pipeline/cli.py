@@ -1,4 +1,4 @@
-"""CLI: founder init/status/gate/advance/challenge (+ stage steps in later rounds)."""
+"""CLI: founder init/status/gate/advance/challenge, plus the idea stage steps."""
 
 import json
 from pathlib import Path
@@ -8,12 +8,13 @@ from rich.console import Console
 from rich.table import Table
 
 from .gates import run_gates
-from .llm import LLM
-from .session import load_answers, run_session
+from .session import load_answers
 from .stages.challenge import VALID_STAGES, run_challenge
-from .state import STAGES, find_workspace, init_workspace, load_config, load_state, save_state
+from .stages.idea import idea_app
+from .state import STAGES, find_workspace, init_workspace, load_state, save_state
 
 app = typer.Typer(help="The Founder's Playbook as a pipeline.", no_args_is_help=True)
+app.add_typer(idea_app, name="idea")
 console = Console()
 
 WorkspaceOption = typer.Option(None, "--workspace", "-w", help="Workspace directory (default: walk up from cwd).")
@@ -120,11 +121,6 @@ def challenge(stage: str = typer.Argument(None, help="pre-idea, idea, mvp, launc
         console.print(f"[red]{e}[/]")
         raise typer.Exit(1)
     console.print(f"[green]Challenge written:[/] {path}")
-
-
-# Placeholder so the package imports cleanly; session-driven stage steps land in later rounds.
-def build_llm(ws: Path) -> LLM:
-    return LLM(load_config(ws))
 
 
 def main():

@@ -4,9 +4,9 @@ import sys
 from pathlib import Path
 
 from ..gates import parse_counterarguments
-from ..llm import LLM
+from ..llm import build_llm
 from ..session import extract_artifact
-from ..state import STAGE_DIRS, challenge_path, load_config
+from ..state import STAGE_DIRS, challenge_path
 
 PROMPTS = Path(__file__).parent.parent / "prompts"
 
@@ -26,7 +26,7 @@ def collect_artifacts(ws: Path, stage: str) -> str:
 def run_challenge(ws: Path, stage: str, idea: str | None = None, answers: list[str] | None = None) -> Path:
     if stage not in VALID_STAGES:
         raise ValueError(f"unknown stage {stage!r}; expected one of {', '.join(VALID_STAGES)}")
-    llm = LLM(load_config(ws))
+    llm = build_llm(ws)
     system = (PROMPTS / "challenge.md").read_text()
     if stage == "pre-idea":
         if idea is None:
@@ -40,8 +40,19 @@ def run_challenge(ws: Path, stage: str, idea: str | None = None, answers: list[s
     else:
         brief = f"Stage artifacts:\n{collect_artifacts(ws, stage)}"
 
-    reply = llm.chat(system, [{"role": "user", "content": brief}])
-    counters = parse_counterarguments(extract_artifact(reply) or reply)
+    messages = [{"role": "user", "content": brief}]
+    artifact = None
+    reply = ""
+    for _ in range(3):
+        reply = llm.chat(system, messages, step="challenge")
+        artifact = extract_artifact(reply)
+        if artifact is not None:
+            break
+        messages += [
+            {"role": "assistant", "content": reply},
+            {"role": "user", "content": "Continue. Give me the counterarguments now."},
+        ]
+    counters = parse_counterarguments(artifact or reply)
     if not counters:
         raise ValueError("model output did not contain numbered counterarguments")
 
