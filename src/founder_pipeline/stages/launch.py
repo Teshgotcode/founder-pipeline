@@ -32,8 +32,12 @@ def _checkbox_items(text: str) -> list[tuple[bool, str]]:
 
 
 def _is_filled(checked: bool, item: str) -> bool:
-    # Filled means checked, with real text after a colon (e.g. "- [x] Problem: ...").
-    return checked and re.search(r":\s*\S", item) is not None
+    # Filled means checked, with real text after a colon (e.g. "- [x] Problem: ..."),
+    # not empty and not a "<placeholder>" left in the template.
+    m = re.search(r":\s*(.*)$", item)
+    if not checked or not m or not m.group(1).strip():
+        return False
+    return re.fullmatch(r"<[^>]*>", m.group(1).strip()) is None
 
 
 @launch_app.command("ops")

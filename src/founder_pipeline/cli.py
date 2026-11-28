@@ -13,12 +13,14 @@ from .stages.challenge import VALID_STAGES, run_challenge
 from .stages.idea import idea_app
 from .stages.launch import launch_app
 from .stages.mvp import mvp_app
+from .stages.scale import scale_app
 from .state import STAGES, find_workspace, init_workspace, load_state, save_state
 
 app = typer.Typer(help="The Founder's Playbook as a pipeline.", no_args_is_help=True)
 app.add_typer(idea_app, name="idea")
 app.add_typer(mvp_app, name="mvp")
 app.add_typer(launch_app, name="launch")
+app.add_typer(scale_app, name="scale")
 console = Console()
 
 WorkspaceOption = typer.Option(None, "--workspace", "-w", help="Workspace directory (default: walk up from cwd).")
@@ -68,7 +70,7 @@ def status(workspace: Path = WorkspaceOption):
         mark = "done" if s in state["completed"] else ("current" if s == stage else "pending")
         table.add_row(s, mark)
     if stage == "done":
-        table.add_row("(end)", "done")
+        table.add_row("(end)", "complete")
     console.print(table)
     if stage != "done":
         gate_table = Table("Gate", "Status", "Detail")

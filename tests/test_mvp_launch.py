@@ -169,6 +169,12 @@ def test_spec_and_check_spec(tmp_path):
     res = runner.invoke(app, ["launch", "check-spec", str(spec_path)])
     assert res.exit_code == 1
 
+    # checked with an unfilled <placeholder> after the colon still fails
+    spec_path.write_text("# Spec: Dark Mode\n\n- [x] Problem: <fill in>\n")
+    res = runner.invoke(app, ["launch", "check-spec", str(spec_path)])
+    assert res.exit_code == 1
+    assert "Not filled" in res.output
+
 
 def test_full_flow_mvp_to_launch_to_scale(tmp_path):
     ws = _init(tmp_path)

@@ -88,6 +88,38 @@ FIXTURES = {
         "- Bugs: <opened> opened / <closed> closed\n"
         "- Decision: what we change next week because of these numbers\n"
     ),
+    "scale.map": (
+        "# Decisions that still route through the founder\n\n"
+        "| Decision | Frequency | Approver now | Stalls if away a week |\n"
+        "| --- | --- | --- | --- |\n"
+        "| Ship or hold a release to production | Weekly | Founder | yes |\n"
+        "| Refunds above 50 dollars | Weekly | Founder | yes |\n"
+        "| Copy changes on the landing page | Daily | Whoever noticed it | no |\n"
+        "| Hiring a new teammate | Quarterly | Founder | no |\n"
+    ),
+    "scale.away_week": (
+        "# Away week: day by day\n\n"
+        "## Monday\n"
+        "- A release is ready but nobody holds the yes/no call; the team waits.\n"
+        "- Two refund requests above 50 dollars pile up in support.\n"
+        "## Tuesday\n"
+        "- The release still sits; the weekly metric report slips.\n"
+        "## Wednesday\n"
+        "- Support escalates: a customer wants a refund and no one may approve it.\n"
+        "## Thursday\n"
+        "- The team ships behind a flag to unblock themselves.\n"
+        "## Friday\n"
+        "- Weekly metrics go out late; decisions about next week wait.\n"
+        "## Weekend\n"
+        "- Nothing new stalls; landing-page copy and hiring are already covered.\n"
+    ),
+    "scale.delegation_plan": (
+        "# Delegation plan\n\n"
+        "| Decision | New owner or rule |\n"
+        "| --- | --- |\n"
+        "| Ship or hold a release to production | The on-call engineer ships anything that passes CI and review without a founder yes/no |\n"
+        "| Refunds above 50 dollars | Support lead may refund up to 200 dollars on their own judgment |\n"
+    ),
 }
 
 QUESTIONS = {
@@ -100,4 +132,7 @@ QUESTIONS = {
     "launch.spec_template": "Question 1: What must be true before you let an agent build a feature?",
     "launch.bug_triage": "Question 1: Who fixes bugs when you are heads-down building?",
     "launch.metrics": "Question 1: What one number would tell you v1 is working?",
+    "scale.map": "Question 1: Which decisions this week did only you sign off on?",
+    "scale.away_week": "Question 1: If you vanished Monday morning, what would break first?",
+    "scale.delegation_plan": "Question 1: Who could own each of these instead of you?",
 }
