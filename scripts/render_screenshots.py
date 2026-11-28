@@ -81,6 +81,7 @@ def capture(name: str, fn, title: str, home: Path) -> None:
     buf = rec._record_buffer
     for i, seg in enumerate(buf):
         text = seg.text
+        text = text.replace(str(REPO) + "/src/", "")
         for prefix in prefixes:
             text = text.replace(prefix, "~")
         if text != seg.text:
