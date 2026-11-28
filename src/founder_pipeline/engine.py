@@ -50,6 +50,17 @@ FOOTER = (
     "<<<ARTIFACT / ARTIFACT>>> sentinels in the file are stripped on submit.\n"
 )
 
+SESSION_TEMPLATE = (
+    "# MVP session log\n\n"
+    "Five minutes of documentation per session, appended with "
+    "`founder mvp session-log --built ... --decisions ... --assumptions ...`.\n\n"
+    "## Session: <date>\n"
+    "- Start: reread 02-mvp/scope.md and 02-mvp/CLAUDE.md before building.\n"
+    "- Task: <what this session set out to build>\n"
+    "- Constraints: <what it must not touch or add>\n"
+    "- End: log what shipped, what was decided, what was assumed.\n"
+)
+
 CHALLENGE_AGENT_FORMAT = (
     "\n\n## Agent output format\n\n"
     "One heading per counterargument. After each counterargument's body, record\n"
@@ -267,6 +278,36 @@ def _check_ratio_min(ws, c, step):
     return GateResult(step["id"], True, f"{len(hits)}/{len(entries)} are '{c['value']}'")
 
 
+def _check_pmf(ws, c, step):
+    """At least one retention/revenue/referral signal; at 10+ survey
+    responses, 40% of active users must be 'very disappointed'."""
+    text = _read(ws, c["artifact"])
+    if text is None:
+        return GateResult(
+            step["id"], False,
+            f"{c['artifact']} missing — run `founder mvp survey` and `founder mvp signal`",
+        )
+    signals = re.findall(r"^- Signal: (retention|revenue|referral)\b", text, re.M)
+    if not signals:
+        return GateResult(
+            step["id"], False,
+            "no retention, revenue or referral signal with evidence — run "
+            "`founder mvp signal --type retention|revenue|referral --evidence \"...\"`",
+        )
+    entries = re.findall(r"- Active: (y|n)\n- Answer: (very|somewhat|not)", text)
+    if len(entries) >= 10:
+        active = [v for a, v in entries if a == "y"]
+        if active:
+            share = sum(1 for v in active if v == "very") / len(active)
+            if share < 0.4:
+                return GateResult(
+                    step["id"], False,
+                    f"only {round(share * 100)}% of active users are 'very disappointed' "
+                    "(need 40% at 10+ responses) — run `founder mvp pivot` to diagnose",
+                )
+    return GateResult(step["id"], True, f"{len(signals)} signal(s), {len(entries)} survey response(s)")
+
+
 def _check_verdict_is(ws, c, step):
     text = _read(ws, c["artifact"])
     if text is None:
@@ -300,6 +341,11 @@ def _check_text_not_matches(ws, c, step):
     text = _read(ws, c["artifact"])
     if text is None:
         return _missing(ws, c, step["id"])
+    if c.get("section"):
+        body = section(text, c["section"])
+        if body is None:
+            return GateResult(step["id"], False, _fmt("missing section '## {section}'", section=c["section"]))
+        text = body
     m = re.search(c["pattern"], text, re.I)
     if m:
         return GateResult(
@@ -391,6 +437,7 @@ GATE_CHECKS = {
     "rows_covered": _check_rows_covered,
     "synthesis_current": _check_synthesis_current,
     "challenge": _check_challenge,
+    "pmf": _check_pmf,
 }
 
 
@@ -460,6 +507,26 @@ def _build_task(scope_text: str) -> str:
         "## Explicitly out of scope — do NOT build any of this\n\n"
         f"{leaves}\n"
     )
+
+
+def write_build_brief(ws: Path) -> list[Path]:
+    """Regenerate the coding-agent brief from scope + CLAUDE.md, plus the
+    session-log template (`founder mvp build-brief`)."""
+    scope_text = _require(ws, "02-mvp/scope.md", "02-mvp/scope.md missing — run `founder mvp scope` first.")
+    if not (ws / "02-mvp" / "CLAUDE.md").exists():
+        raise ValueError(
+            "02-mvp/CLAUDE.md missing — run `founder prompt mvp.architecture`, "
+            "then `founder submit mvp.architecture <file>`"
+        )
+    brief = _build_task(scope_text) + (
+        "\n## Persistent context\n\n"
+        "Read 02-mvp/CLAUDE.md before building: it holds the architectural decisions. "
+        "Do not build past the scope above.\n"
+    )
+    return [
+        _write_rel(ws, "02-mvp/BUILD_TASK.md", brief),
+        _write_rel(ws, "02-mvp/SESSION_TEMPLATE.md", SESSION_TEMPLATE),
+    ]
 
 
 def write_artifacts(ws: Path, step: dict, text: str) -> list[Path]:
@@ -549,16 +616,28 @@ def collect_artifacts(ws: Path, stage: str) -> str:
     return "\n\n".join(parts) if parts else "No artifacts yet."
 
 
+def _pitfalls_block(stage: str) -> str:
+    """The stage's pitfalls, named explicitly for the challenge to argue."""
+    meta = STAGE_META[stage]
+    return (
+        f"\n\n{stage} stage's known pitfalls — argue at least one of them explicitly:\n"
+        + "\n".join(f"- {p}" for p in meta["pitfalls"])
+        + "\n\nThen a short pre-mortem: it is 12 months later and this startup failed. Why?"
+    )
+
+
 def challenge_prompt(ws: Path, stage: str) -> str:
     if stage == "pre-idea":
         return (
             (PROMPTS / "challenge.md").read_text()
+            + _pitfalls_block(stage)
             + "\n\nNo artifacts yet. Ask the founder to describe the startup idea in a few "
             "sentences, then argue against building it at all."
             + CHALLENGE_AGENT_FORMAT
         )
     return (
         (PROMPTS / "challenge.md").read_text()
+        + _pitfalls_block(stage)
         + "\n\nStage artifacts:\n"
         + collect_artifacts(ws, stage)
         + CHALLENGE_AGENT_FORMAT
@@ -596,7 +675,7 @@ def run_challenge(ws: Path, stage: str, idea: str | None = None, answers: list[s
             "There are no artifacts yet. Argue against building the startup at all."
         )
     else:
-        brief = f"Stage artifacts:\n{collect_artifacts(ws, stage)}"
+        brief = f"Stage artifacts:\n{collect_artifacts(ws, stage)}" + _pitfalls_block(stage)
 
     messages = [{"role": "user", "content": brief}]
     artifact = None

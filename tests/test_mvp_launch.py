@@ -4,6 +4,7 @@ from typer.testing import CliRunner
 
 from founder_pipeline import engine
 from founder_pipeline.cli import app
+from founder_pipeline.mock_fixtures import FIXTURES
 
 runner = CliRunner()
 
@@ -80,13 +81,165 @@ def _run_idea_stage(tmp_path, ws):
 
 def _run_mvp_stage(tmp_path, ws):
     answers = _write_answers(tmp_path, "answers.yaml", ANSWERS)
-    res = runner.invoke(app, ["mvp", "scope", "--workspace", str(ws), "--answers-file", str(answers)])
+    for cmd in (["mvp", "scope"], ["run", "mvp.architecture"],
+                ["run", "mvp.security"], ["run", "mvp.metrics"]):
+        res = runner.invoke(app, [*cmd, "--workspace", str(ws), "--answers-file", str(answers)])
+        assert res.exit_code == 0, res.output
+    res = runner.invoke(app, ["mvp", "build-brief", "--workspace", str(ws)])
+    assert res.exit_code == 0, res.output
+    res = runner.invoke(
+        app, ["mvp", "session-log", "--built", "the doc-to-draft screen",
+              "--decisions", "stateless requests", "--assumptions", "docs are plain text",
+              "--workspace", str(ws)]
+    )
+    assert res.exit_code == 0, res.output
+    for step in ("mvp.feedback", "mvp.pivot"):
+        res = runner.invoke(app, ["skip", step, "--reason", "not now", "--workspace", str(ws)])
+        assert res.exit_code == 0, res.output
+    res = runner.invoke(app, ["mvp", "survey", "--who", "user 1", "--active", "y",
+                              "--answer", "very", "--workspace", str(ws)])
+    assert res.exit_code == 0, res.output
+    res = runner.invoke(app, ["mvp", "signal", "--type", "retention",
+                              "--evidence", "users came back unprompted", "--workspace", str(ws)])
     assert res.exit_code == 0, res.output
     challenge = _write_answers(tmp_path, "challenge.yaml", CHALLENGE_ANSWERS)
     res = runner.invoke(app, ["challenge", "--workspace", str(ws), "--answers-file", str(challenge)])
     assert res.exit_code == 0, res.output
     res = runner.invoke(app, ["advance", "--workspace", str(ws)])
     assert res.exit_code == 0, res.output
+
+
+def test_full_mvp_stage_via_cli_with_mock(tmp_path):
+    ws = _init(tmp_path)
+    _run_idea_stage(tmp_path, ws)
+    _run_mvp_stage(tmp_path, ws)
+    state = json.loads((ws / "state.json").read_text())
+    assert state["completed"] == ["idea", "mvp"]
+    assert state["current_stage"] == "launch"
+    for name in ("scope.md", "CLAUDE.md", "BUILD_TASK.md", "SESSION_TEMPLATE.md",
+                 "security-review.md", "measurement.md", "pmf-survey.md", "session-log.md"):
+        assert (ws / "02-mvp" / name).exists(), name
+    assert "## Session:" in (ws / "02-mvp" / "session-log.md").read_text()
+
+
+def test_mvp_scope_gate_requires_amendment_criteria(tmp_path):
+    ws = _init(tmp_path)
+    (ws / "02-mvp" / "scope.md").write_text(
+        "## Does\n- Draft file (problem: slow integrations)\n## Deliberately leaves out\n- Accounts\n"
+    )
+    r = engine.step_gate(ws, "mvp.scope")
+    assert not r.passed
+    assert "Feature amendment criteria" in r.message
+
+
+def test_mvp_architecture_gate(tmp_path):
+    ws = _init(tmp_path)
+    (ws / "02-mvp" / "CLAUDE.md").write_text(FIXTURES["mvp.architecture"])
+    assert engine.step_gate(ws, "mvp.architecture").passed
+    (ws / "02-mvp" / "CLAUDE.md").write_text(
+        FIXTURES["mvp.architecture"].replace(
+            "- No accounts: drafts are not stored server-side; persistence is the user's job.\n", ""
+        )
+    )
+    r = engine.step_gate(ws, "mvp.architecture")
+    assert not r.passed
+    assert "Accepted tradeoffs" in r.message
+
+
+def test_open_security_finding_blocks_advance(tmp_path):
+    ws = _init(tmp_path)
+    _run_idea_stage(tmp_path, ws)
+    answers = _write_answers(tmp_path, "answers.yaml", ANSWERS)
+    for cmd in (["mvp", "scope"], ["run", "mvp.architecture"], ["run", "mvp.metrics"]):
+        res = runner.invoke(app, [*cmd, "--workspace", str(ws), "--answers-file", str(answers)])
+        assert res.exit_code == 0, res.output
+    runner.invoke(app, ["mvp", "build-brief", "--workspace", str(ws)])
+    for step in ("mvp.feedback", "mvp.pivot"):
+        runner.invoke(app, ["skip", step, "--reason", "not now", "--workspace", str(ws)])
+    runner.invoke(app, ["mvp", "survey", "--who", "u", "--active", "y", "--answer", "very", "--workspace", str(ws)])
+    runner.invoke(app, ["mvp", "signal", "--type", "retention", "--evidence", "users return", "--workspace", str(ws)])
+    challenge = _write_answers(tmp_path, "challenge.yaml", CHALLENGE_ANSWERS)
+    runner.invoke(app, ["challenge", "--workspace", str(ws), "--answers-file", str(challenge)])
+
+    review = ws / "02-mvp" / "security-review.md"
+    runner.invoke(app, ["submit", "mvp.security", "-", "--workspace", str(ws)], input=FIXTURES["mvp.security"])
+    assert engine.step_gate(ws, "mvp.security").passed
+    review.write_text(FIXTURES["mvp.security"].replace("| fixed |", "| open |"))
+    r = engine.step_gate(ws, "mvp.security")
+    assert not r.passed
+    assert "open" in r.message
+    res = runner.invoke(app, ["advance", "--workspace", str(ws)])
+    assert res.exit_code == 1
+    assert "open" in res.output
+    review.write_text(FIXTURES["mvp.security"])
+    res = runner.invoke(app, ["advance", "--workspace", str(ws)])
+    assert res.exit_code == 0, res.output
+
+
+def test_mvp_metrics_gate_requires_day_targets(tmp_path):
+    ws = _init(tmp_path)
+    bad = FIXTURES["mvp.metrics"].replace(
+        "30% of activated users return by day 7.",
+        "most users come back within the first week and stay.",
+    )
+    (ws / "02-mvp" / "measurement.md").write_text(bad)
+    r = engine.step_gate(ws, "mvp.metrics")
+    assert not r.passed
+    assert "Day 7" in r.message
+
+
+def test_pmf_gate_requires_a_signal(tmp_path):
+    ws = _init(tmp_path)
+    (ws / "02-mvp" / "pmf-survey.md").write_text("- Who: u\n- Active: y\n- Answer: very\n\n")
+    r = engine.step_gate(ws, "mvp.pmf")
+    assert not r.passed
+    assert "signal" in r.message
+    (ws / "02-mvp" / "pmf-survey.md").write_text(
+        "- Signal: revenue - two users paid\n\n- Who: u\n- Active: y\n- Answer: very\n\n"
+    )
+    assert engine.step_gate(ws, "mvp.pmf").passed
+
+
+def test_pmf_gate_40pct_boundary(tmp_path):
+    ws = _init(tmp_path)
+    path = ws / "02-mvp" / "pmf-survey.md"
+
+    def survey_text(very):
+        return "- Signal: retention - users came back\n\n" + "".join(
+            f"- Who: u{i}\n- Active: y\n- Answer: {'very' if i < very else 'somewhat'}\n\n"
+            for i in range(100)
+        )
+
+    path.write_text(survey_text(39))
+    r = engine.step_gate(ws, "mvp.pmf")
+    assert not r.passed
+    assert "39%" in r.message
+    assert "mvp pivot" in r.message
+    path.write_text(survey_text(40))
+    assert engine.step_gate(ws, "mvp.pmf").passed
+
+
+def test_back_to_idea_resets_stage_and_keeps_history(tmp_path):
+    ws = _init(tmp_path)
+    _run_idea_stage(tmp_path, ws)
+    res = runner.invoke(app, ["mvp", "pivot", "--decision", "back-to-idea", "--workspace", str(ws)])
+    assert res.exit_code == 0, res.output
+    state = json.loads((ws / "state.json").read_text())
+    assert state["current_stage"] == "idea"
+    assert state["history"][0]["decision"] == "back-to-idea"
+    assert state["history"][0]["from_stage"] == "mvp"
+
+
+def test_mvp_challenge_prompt_names_mvp_pitfalls(tmp_path):
+    ws = _init(tmp_path)
+    state = json.loads((ws / "state.json").read_text())
+    state["current_stage"] = "mvp"
+    (ws / "state.json").write_text(json.dumps(state))
+    res = runner.invoke(app, ["prompt", "challenge", "--workspace", str(ws)])
+    assert res.exit_code == 0, res.output
+    assert "False PMF" in res.output
+    assert "Insecure by inexperience" in res.output
+    assert "12 months later" in res.output
 
 
 def test_mvp_scope_writes_artifacts_and_passes_gate(tmp_path):

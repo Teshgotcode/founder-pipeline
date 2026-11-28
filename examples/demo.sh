@@ -43,6 +43,15 @@ run challenge --answers-file ../challenge.yaml
 run advance
 
 run mvp scope --answers-file ../answers.yaml
+run run mvp.architecture --answers-file ../answers.yaml
+run mvp build-brief
+run mvp session-log --built "the doc-to-draft screen" --decisions "stateless requests, drafts never stored" --assumptions "docs arrive as plain text"
+run run mvp.security --answers-file ../answers.yaml
+run run mvp.metrics --answers-file ../answers.yaml
+run skip mvp.feedback --reason "no users yet; set up intake after the first ten"
+run mvp survey --who "user 1" --active y --answer very
+run mvp signal --type retention --evidence "three of five early users came back the next week unprompted"
+run skip mvp.pivot --reason "no stalled iteration cycles yet"
 run challenge --answers-file ../challenge.yaml
 run advance
 

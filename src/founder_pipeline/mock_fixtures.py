@@ -68,9 +68,14 @@ FIXTURES = {
         "- Priya: freelance backend developer, three retainer clients, does an "
         "integration roughly twice a month.\n"
         "## Founder's draft questions\n"
-        "- Draft 1: asks whether they would adopt such a tool (future-facing)\n"
+        "- Would you use a tool that turns API docs into draft integrations? (flagged: future-facing)\n"
         "- Draft 2: suggests hand-writing is a waste of time (leading)\n"
         "- Draft 3: asks generally how they handle integrations (too broad)\n"
+        "## Interview questions\n"
+        "\n"
+        "### Priya\n"
+        "- Tell me about the last time a client handed you a new API doc; what did you do next?\n"
+        "- What did your most recent integration cost you in hours?\n"
         "## Question audit\n"
         "Question 1 is future-facing and socially desirable: people say yes to be "
         "nice. Rewritten: tell me about the last time a client handed you a new API "
@@ -115,6 +120,90 @@ FIXTURES = {
         "## Deliberately leaves out\n"
         "- Accounts, teams, and login: a single-user tool needs none of that.\n"
         "- Marketplace and integration directory: no evidence testers want it.\n"
+        "## Feature amendment criteria\n"
+        "- A feature is added only when three or more active users hit the same gap "
+        "unprompted within one month and the gap traces to the problem statement.\n"
+    ),
+    "mvp.architecture": (
+        "# CLAUDE.md\n\n"
+        "AGENTS.md is the equivalent convention for other agents; this file uses the\n"
+        "name the project's coding agents read.\n\n"
+        "## Core problem\n"
+        "Solo founders lose a full unpaid day to every client integration because no\n"
+        "tool turns an API doc into a draft integration.\n"
+        "## Users\n"
+        "One developer at a time, pasting a doc and taking away a draft file.\n"
+        "## Scale in six months\n"
+        "A few hundred users, one request at a time; no queues, no team features.\n"
+        "## Architectural principles\n"
+        "- Stateless request handling: a paste is a single job.\n"
+        "- Keep the parser and the renderer separate so each is testable.\n"
+        "## Dependencies to avoid\n"
+        "- Heavy document suites: they pull a runtime for one feature.\n"
+        "## Accepted tradeoffs\n"
+        "- No accounts: drafts are not stored server-side; persistence is the user's job.\n"
+        "## Scope\n"
+        "v1 scope lives in 02-mvp/scope.md; build nothing past it.\n"
+    ),
+    "mvp.security": (
+        "## Authentication and session handling\n"
+        "No accounts in v1, so nothing to authenticate. The one API endpoint is rate\n"
+        "limited and unauthenticated by design.\n"
+        "## Data exposure in API responses\n"
+        "The API returns only the generated draft; error messages never echo user input.\n"
+        "## Input validation and injection\n"
+        "Pasted docs are treated as text, size-capped, and never rendered as HTML or\n"
+        "executed.\n"
+        "## Dependencies\n"
+        "Dependencies are pinned; the lockfile was checked against known advisories.\n"
+        "## Findings\n"
+        "\n"
+        "| Finding | Area | Status (open/fixed) |\n"
+        "| --- | --- | --- |\n"
+        "| Error handler echoed raw doc text | Input validation and injection | fixed |\n"
+    ),
+    "mvp.metrics": (
+        "## Activation criteria\n"
+        "A signup counts as activated when they paste a doc and download a draft.\n"
+        "## Retention benchmarks\n"
+        "A user is retained in a week when they run at least one new integration.\n"
+        "## Day 7 target\n"
+        "30% of activated users return by day 7.\n"
+        "## Day 30 target\n"
+        "15% of activated users return by day 30.\n"
+        "## False positives\n"
+        "- Signups without activation: they never pasted a doc.\n"
+        "- Revenue without retention: an invoice from a user who never returns.\n"
+        "- Enthusiasm without repeat use: praise in chat with no second session.\n"
+        "## Adversarial case against our traction\n"
+        "An integration is needed once per client, so returning users may just be\n"
+        "agencies with more clients, not a habit; that is volume, not PMF.\n"
+    ),
+    "mvp.feedback": (
+        "## Bug reports\n"
+        "Every report collects: what they did, what they expected, what happened, and\n"
+        "the doc that failed. Reports land in the tracker with the doc attached.\n"
+        "## Feature requests\n"
+        "Every request collects: who asked, how often they hit the gap, and what they\n"
+        "do today instead.\n"
+        "## Weekly synthesis\n"
+        "Once a week the founder reads a digest: top bugs by frequency, requests\n"
+        "grouped by theme, one quote per theme. The founder reviews it first;\n"
+        "ambiguous feedback is interpreted by a human, never auto-triaged.\n"
+    ),
+    "mvp.pivot": (
+        "## Segments\n"
+        "Agencies with retainer clients respond and convert; one-off freelancers sign\n"
+        "up once and never return.\n"
+        "## Positioning or product\n"
+        "The product does the job; the gap is positioning: it is pitched as a\n"
+        "converter, not as a delivery-speed tool.\n"
+        "## What must be true\n"
+        "Retainer agencies must be a large enough share of signups and return weekly.\n"
+        "That is realistic: they are already half of signups.\n"
+        "## Decision\n"
+        "adjust: the product works for retainer agencies, so fix positioning before\n"
+        "changing anything else.\n"
     ),
     "launch.cadence": (
         "# Shipping cadence\n\n"
@@ -202,6 +291,11 @@ QUESTIONS = {
     "idea.assumptions": "Question 1: What must be true for your solution to work at all?",
     "idea.prototype": "Question 1: What is the one feature your idea depends on?",
     "mvp.scope": "Question 1: Which single part of the problem hurt your testers most?",
+    "mvp.architecture": "Question 1: What must every coding agent know before it touches this codebase?",
+    "mvp.security": "Question 1: Where does untrusted input enter v1, and what happens to it?",
+    "mvp.metrics": "Question 1: What single action proves a signup got value?",
+    "mvp.feedback": "Question 1: Where do bug reports land today, and who reads them?",
+    "mvp.pivot": "Question 1: Which iteration cycles produced no movement, and what did you try?",
     "launch.cadence": "Question 1: How many days a week can you realistically ship?",
     "launch.spec_template": "Question 1: What must be true before you let an agent build a feature?",
     "launch.bug_triage": "Question 1: Who fixes bugs when you are heads-down building?",

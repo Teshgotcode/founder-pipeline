@@ -90,10 +90,20 @@ def test_hypothesis_without_a_number_fails(tmp_path):
     assert "no number" in res.output
 
 
-def test_would_you_question_fails_discovery(tmp_path):
+def test_discovery_draft_may_quote_banned_questions(tmp_path):
+    """The founder's draft keeps future-facing questions verbatim; only the
+    final '## Interview questions' list is gated."""
+    ws = _init(tmp_path)
+    assert "Would you use" in FIXTURES["idea.discovery"]  # the draft quotes it verbatim
+    res = _submit(ws, "idea.discovery", FIXTURES["idea.discovery"])
+    assert res.exit_code == 0, res.output
+
+
+def test_discovery_final_questions_must_be_past_behaviour(tmp_path):
     ws = _init(tmp_path)
     bad = FIXTURES["idea.discovery"].replace(
-        "asks whether they would adopt such a tool", "asks: would you use this tool"
+        "- Tell me about the last time a client handed you a new API doc; what did you do next?",
+        "- would you use a tool that drafts integrations?",
     )
     res = _submit(ws, "idea.discovery", bad)
     assert res.exit_code == 1

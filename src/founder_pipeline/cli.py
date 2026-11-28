@@ -5,6 +5,7 @@ import json
 import re
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import typer
@@ -412,6 +413,104 @@ def verdict(problem_real: str = typer.Option(..., "--problem-real", help="Exit c
 def scope(workspace: Path = WorkspaceOption, answers_file: Path = AnswersOption):
     """Decide what v1 DOES and leaves out; writes 02-mvp/scope.md and BUILD_TASK.md."""
     _run(_resolve(workspace), "mvp.scope", answers_file)
+
+
+@mvp_app.command("build-brief")
+def build_brief(workspace: Path = WorkspaceOption):
+    """Regenerate 02-mvp/BUILD_TASK.md from scope + CLAUDE.md and write SESSION_TEMPLATE.md."""
+    ws = _resolve(workspace)
+    try:
+        paths = engine.write_build_brief(ws)
+    except ValueError as e:
+        console.print(f"[red]{e}[/]")
+        raise typer.Exit(1)
+    for p in paths:
+        console.print(f"[green]Written:[/] {p}")
+
+
+@mvp_app.command("session-log")
+def session_log(built: str = typer.Option(..., "--built", help="What shipped this session."),
+                decisions: str = typer.Option(..., "--decisions", help="Choices made and why."),
+                assumptions: str = typer.Option(..., "--assumptions", help="What you assumed but did not verify."),
+                workspace: Path = WorkspaceOption):
+    """Append one coding-session entry to 02-mvp/session-log.md (five minutes per session)."""
+    ws = _resolve(workspace)
+    path = ws / "02-mvp" / "session-log.md"
+    if not path.exists():
+        path.write_text(engine.SESSION_TEMPLATE + "\n")
+    now = datetime.now(timezone.utc).date().isoformat()
+    with path.open("a") as f:
+        f.write(
+            f"\n## Session: {now}\n"
+            f"- Built: {built}\n"
+            f"- Decisions: {decisions}\n"
+            f"- Assumptions: {assumptions}\n"
+        )
+    console.print(f"[green]Logged:[/] {path}")
+
+
+@mvp_app.command("survey")
+def survey(who: str = typer.Option(..., "--who", help="Who answered."),
+           active: str = typer.Option(..., "--active", help="Are they an active user? y or n."),
+           answer: str = typer.Option(..., "--answer", help="How disappointed without the product? very|somewhat|not."),
+           workspace: Path = WorkspaceOption):
+    """Append one Sean Ellis answer to 02-mvp/pmf-survey.md."""
+    if active not in ("y", "n"):
+        console.print("[red]--active must be y or n.[/]")
+        raise typer.Exit(1)
+    if answer not in ("very", "somewhat", "not"):
+        console.print("[red]--answer must be very, somewhat or not.[/]")
+        raise typer.Exit(1)
+    ws = _resolve(workspace)
+    path = ws / "02-mvp" / "pmf-survey.md"
+    if not path.exists():
+        path.write_text(
+            "# PMF survey\n\n"
+            "Sean Ellis question: how would you feel if you could no longer use the "
+            "product? Very, somewhat, or not disappointed.\n\n"
+        )
+    with path.open("a") as f:
+        f.write(f"- Who: {who}\n- Active: {active}\n- Answer: {answer}\n\n")
+    console.print(f"[green]Logged:[/] {who}")
+
+
+@mvp_app.command("signal")
+def signal(signal_type: str = typer.Option(..., "--type", help="retention, revenue or referral."),
+           evidence: str = typer.Option(..., "--evidence", help="The observable evidence for the signal."),
+           workspace: Path = WorkspaceOption):
+    """Record one PMF signal (a group returns, pays or refers) in 02-mvp/pmf-survey.md."""
+    if signal_type not in ("retention", "revenue", "referral"):
+        console.print("[red]--type must be retention, revenue or referral.[/]")
+        raise typer.Exit(1)
+    ws = _resolve(workspace)
+    path = ws / "02-mvp" / "pmf-survey.md"
+    if not path.exists():
+        path.write_text("# PMF survey\n\n")
+    with path.open("a") as f:
+        f.write(f"- Signal: {signal_type} - {evidence}\n\n")
+    console.print(f"[green]Recorded:[/] {signal_type} signal")
+
+
+@mvp_app.command("pivot")
+def pivot(decision: str = typer.Option(..., "--decision", help="adjust, pivot, or back-to-idea."),
+          workspace: Path = WorkspaceOption):
+    """Record the pivot-diagnostic decision; back-to-idea resets the stage to idea (history kept)."""
+    if decision not in ("adjust", "pivot", "back-to-idea"):
+        console.print("[red]--decision must be adjust, pivot or back-to-idea.[/]")
+        raise typer.Exit(1)
+    ws = _resolve(workspace)
+    state = load_state(ws)
+    state.setdefault("history", []).append(
+        {"decision": decision, "from_stage": state["current_stage"],
+         "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    )
+    if decision == "back-to-idea":
+        state["current_stage"] = "idea"
+        save_state(ws, state)
+        console.print("[yellow]Back to the idea stage. History is kept in state.json.[/]")
+        return
+    save_state(ws, state)
+    console.print(f"[green]Decision recorded:[/] {decision}")
 
 
 @launch_app.command("ops")

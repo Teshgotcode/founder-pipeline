@@ -24,6 +24,13 @@ EXPECTED_SEQUENCE = [
     "challenge",
     "advance",
     "mvp.scope",
+    "mvp.architecture",
+    "mvp.build_brief",
+    "mvp.security",
+    "mvp.metrics",
+    "mvp.feedback",
+    "mvp.pmf",
+    "mvp.pivot",
     "challenge",
     "advance",
     "launch.cadence",
@@ -100,6 +107,18 @@ def _do_step(ws, step):
         return
     if step == "idea.test":
         _log_testers(ws)
+        return
+    if step == "mvp.build_brief":
+        res = runner.invoke(app, ["mvp", "build-brief", "--workspace", str(ws)])
+        assert res.exit_code == 0, res.output
+        return
+    if step == "mvp.pmf":
+        res = runner.invoke(app, ["mvp", "survey", "--who", "user 1", "--active", "y",
+                                  "--answer", "very", "--workspace", str(ws)])
+        assert res.exit_code == 0, res.output
+        res = runner.invoke(app, ["mvp", "signal", "--type", "retention",
+                                  "--evidence", "users came back unprompted", "--workspace", str(ws)])
+        assert res.exit_code == 0, res.output
         return
     if step == "idea.verdict":
         res = runner.invoke(app, ["idea", "verdict", "--problem-real", "yes",
