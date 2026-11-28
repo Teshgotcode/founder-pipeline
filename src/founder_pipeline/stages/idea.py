@@ -8,7 +8,7 @@ from pathlib import Path
 import typer
 from rich.console import Console
 
-from ..gates import STAGE_GATES, GateResult
+from ..gates import STAGE_GATES, GateResult, bullets, section
 from ..llm import build_llm
 from ..session import load_answers, run_session
 from ..state import find_workspace, load_config, stage_dir
@@ -146,22 +146,13 @@ def verdict(
         console.print("[yellow]Verdict is no: the idea stage gate will not pass.[/]")
 
 
-def _section(text: str, title: str) -> str | None:
-    m = re.search(rf"^## {re.escape(title)}[ \t]*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
-    return m.group(1).strip() if m else None
-
-
-def _bullets(body: str) -> list[str]:
-    return [line for line in body.splitlines() if line.strip().startswith(("-", "*"))]
-
-
 def gate_interview(ws: Path) -> GateResult:
     path = stage_dir(ws, "idea") / "problem.md"
     if not path.exists():
         return GateResult("interview", False, "problem.md missing — run `founder idea interview`")
     text = path.read_text()
     for title in ("Who has it", "How often", "How badly", "What they do about it now"):
-        body = _section(text, title)
+        body = section(text, title)
         if body is None:
             return GateResult("interview", False, f"missing section '## {title}'")
         if len(body) < 20 or body.lower().strip(". ").rstrip() in PLACEHOLDERS:
@@ -174,16 +165,19 @@ def gate_prototype(ws: Path) -> GateResult:
     if not path.exists():
         return GateResult("prototype", False, "prototype-spec.md missing — run `founder idea prototype`")
     text = path.read_text()
-    core = _section(text, "Core feature")
+    core = section(text, "Core feature")
     if core is None:
         return GateResult("prototype", False, "missing section '## Core feature'")
-    core_bullets = _bullets(core)
+    core_bullets = bullets(core)
     if len(core_bullets) != 1:
         return GateResult("prototype", False, f"'## Core feature' must have exactly one bullet, found {len(core_bullets)}")
-    excluded = _section(text, "Explicitly not included")
-    if excluded is None or not _bullets(excluded):
+    excluded = section(text, "Explicitly not included")
+    if excluded is None or not bullets(excluded):
         return GateResult("prototype", False, "'## Explicitly not included' needs at least one bullet")
-    return GateResult("prototype", True, "one core feature, exclusions listed")
+    acceptance = section(text, "Acceptance test")
+    if not acceptance:
+        return GateResult("prototype", False, "'## Acceptance test' needs a non-empty section")
+    return GateResult("prototype", True, "one core feature, exclusions and an acceptance test listed")
 
 
 def gate_test(ws: Path) -> GateResult:

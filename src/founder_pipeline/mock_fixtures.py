@@ -38,6 +38,56 @@ FIXTURES = {
         "what the last one cost them. Show the prototype, watch silently, then ask "
         "what they would change and whether they would use it on their next project."
     ),
+    "mvp.scope": (
+        "## Does\n"
+        "- Paste a client API doc and get a draft integration file in one click "
+        "(problem: integrations eat a full unpaid day per project).\n"
+        "## Deliberately leaves out\n"
+        "- Accounts, teams, and login: a single-user tool needs none of that.\n"
+        "- Marketplace and integration directory: no evidence testers want it.\n"
+    ),
+    "launch.cadence": (
+        "# Shipping cadence\n\n"
+        "Ship to production every Tuesday and Thursday. Each ship is one feature "
+        "or one bug batch, never both, and risky changes go out behind a flag. "
+        "Monday is planning: pick the one item from the MVP scope that moves the "
+        "weekly metric. Wednesday and Friday are build days with no meetings. "
+        "Work that does not ship in its week is cut or re-scoped at the next "
+        "Monday planning, never carried silently."
+    ),
+    "launch.spec_template": (
+        "# Spec template\n\n"
+        "An item is filled when it is marked `- [x]` and has text after its colon.\n\n"
+        "## Definition of ready\n\n"
+        "- [ ] Problem: which user pain this removes and where it came from\n"
+        "- [ ] In scope: the exact behaviour to build\n"
+        "- [ ] Out of scope: what this feature deliberately does not do\n"
+        "- [ ] Acceptance test: how we verify it works\n"
+        "- [ ] Rollback: how we undo it if it breaks\n"
+    ),
+    "launch.bug_triage": (
+        "# Bug triage\n\n"
+        "New bugs get a severity and an owner the day they are found.\n\n"
+        "| Severity | Meaning | SLA |\n"
+        "| --- | --- | --- |\n"
+        "| S1 | Data loss or the product is unusable | Fix within 24 hours; owner drops everything |\n"
+        "| S2 | Core flow broken, workaround exists | Fix within 3 days |\n"
+        "| S3 | Annoyance, nobody blocked | Fix within 2 weeks or close as wontfix |\n\n"
+        "The owner is named at Monday planning. The owner fixes the bug or "
+        "reassigns it before the SLA expires."
+    ),
+    "launch.metrics": (
+        "# Weekly metrics\n\n"
+        "- Activations: signups who completed the core action.\n"
+        "- Weekly active users.\n"
+        "- Bugs opened and closed, by severity.\n\n"
+        "## Report template\n\n"
+        "Week of <date>:\n"
+        "- Activations: <n> (<change from last week>)\n"
+        "- WAU: <n> (<change>)\n"
+        "- Bugs: <opened> opened / <closed> closed\n"
+        "- Decision: what we change next week because of these numbers\n"
+    ),
 }
 
 QUESTIONS = {
@@ -45,4 +95,9 @@ QUESTIONS = {
     "idea.interview": "Question 1: Who do you believe has this problem, and what do they do about it now?",
     "idea.prototype": "Question 1: What is the one feature your idea depends on?",
     "idea.test_guide": "Question 1: Who will you put this prototype in front of first?",
+    "mvp.scope": "Question 1: Which single part of the problem hurt your testers most?",
+    "launch.cadence": "Question 1: How many days a week can you realistically ship?",
+    "launch.spec_template": "Question 1: What must be true before you let an agent build a feature?",
+    "launch.bug_triage": "Question 1: Who fixes bugs when you are heads-down building?",
+    "launch.metrics": "Question 1: What one number would tell you v1 is working?",
 }

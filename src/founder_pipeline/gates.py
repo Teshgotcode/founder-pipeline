@@ -35,6 +35,17 @@ def parse_counterarguments(text: str) -> list[str]:
     return out
 
 
+def section(text: str, title: str) -> str | None:
+    """Return the body of a `## Title` section, or None if absent."""
+    m = re.search(rf"^## {re.escape(title)}[ \t]*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    return m.group(1).strip() if m else None
+
+
+def bullets(body: str) -> list[str]:
+    """Return the bullet lines of a section body."""
+    return [line for line in body.splitlines() if line.strip().startswith(("-", "*"))]
+
+
 def check_challenge(ws: Path, stage: str) -> GateResult:
     path = challenge_path(ws, stage)
     if not path.exists():

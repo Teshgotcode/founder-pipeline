@@ -11,10 +11,14 @@ from .gates import run_gates
 from .session import load_answers
 from .stages.challenge import VALID_STAGES, run_challenge
 from .stages.idea import idea_app
+from .stages.launch import launch_app
+from .stages.mvp import mvp_app
 from .state import STAGES, find_workspace, init_workspace, load_state, save_state
 
 app = typer.Typer(help="The Founder's Playbook as a pipeline.", no_args_is_help=True)
 app.add_typer(idea_app, name="idea")
+app.add_typer(mvp_app, name="mvp")
+app.add_typer(launch_app, name="launch")
 console = Console()
 
 WorkspaceOption = typer.Option(None, "--workspace", "-w", help="Workspace directory (default: walk up from cwd).")

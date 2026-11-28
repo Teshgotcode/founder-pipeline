@@ -49,6 +49,17 @@ def test_bad_artifacts_fail_gates(tmp_path):
         "## Core feature\n- a\n- b\n## Explicitly not included\n- c\n"
     )
     assert not gate_prototype(ws).passed
+    # the gate also requires a non-empty acceptance test
+    (ws / "01-idea" / "prototype-spec.md").write_text(
+        "## Core feature\n- a\n## Explicitly not included\n- c\n## Acceptance test\n"
+    )
+    result = gate_prototype(ws)
+    assert not result.passed
+    assert "Acceptance test" in result.message
+    (ws / "01-idea" / "prototype-spec.md").write_text(
+        "## Core feature\n- a\n## Explicitly not included\n- c\n## Acceptance test\npaste a doc, get a draft\n"
+    )
+    assert gate_prototype(ws).passed
     (ws / "01-idea" / "feedback-log.md").write_text("### Tester: x\n- Has the problem: n\n")
     assert not gate_test(ws).passed
 
