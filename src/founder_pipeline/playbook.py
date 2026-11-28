@@ -1033,9 +1033,16 @@ STEPS = [
         "pass_msg": "the top ten customers audited with switching costs and the deepest lock-in patterns",
         "gate": [
             {
+                "check": "text_matches",
+                "artifact": "04-scale/lockin-audit.md",
+                "pattern": r"(?m)^Customers today:\s*\d+",
+                "fail_msg": "{artifact} must state 'Customers today: N' so the audit scales to early companies",
+            },
+            {
                 "check": "table_rows_min",
                 "artifact": "04-scale/lockin-audit.md",
                 "n": 10,
+                "cap_field": "Customers today",
                 "hint": "founder prompt scale.lockin",
                 "fail_msg": "{artifact} needs the top {n} customers, found fewer",
             },

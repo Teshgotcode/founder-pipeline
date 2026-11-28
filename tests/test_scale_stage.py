@@ -258,3 +258,38 @@ def test_full_pipeline_end_to_end(tmp_path):
     res = runner.invoke(app, ["status", "--workspace", str(ws)])
     assert res.exit_code == 0, res.output
     assert "complete" in res.output
+
+
+def _drop_customer_rows(text, keep):
+    """Keep only the first `keep` customer rows of the lock-in table."""
+    out, seen = [], 0
+    for line in text.splitlines():
+        if line.startswith("| ") and "---" not in line and not line.startswith("| Customer "):
+            seen += 1
+            if seen > keep:
+                continue
+        out.append(line)
+    return "\n".join(out) + "\n"
+
+
+def test_scale_lockin_gate_scales_to_customers_stated(tmp_path):
+    ws = _init(tmp_path)
+    d = ws / "04-scale"
+    d.mkdir(exist_ok=True)
+    fix = FIXTURES["scale.lockin"]
+
+    # early company with 4 customers: 4 rows is enough
+    (d / "lockin-audit.md").write_text(_drop_customer_rows(fix.replace("Customers today: 10", "Customers today: 4"), 4))
+    assert engine.step_gate(ws, "scale.lockin").passed
+    (d / "lockin-audit.md").write_text(_drop_customer_rows(fix.replace("Customers today: 10", "Customers today: 4"), 3))
+    r = engine.step_gate(ws, "scale.lockin")
+    assert not r.passed
+    assert "top 4" in r.message
+
+    # ten customers stated: the full ten rows are required
+    (d / "lockin-audit.md").write_text(fix)
+    assert engine.step_gate(ws, "scale.lockin").passed
+    (d / "lockin-audit.md").write_text(_drop_customer_rows(fix, 9))
+    r = engine.step_gate(ws, "scale.lockin")
+    assert not r.passed
+    assert "top 10" in r.message

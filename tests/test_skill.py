@@ -47,6 +47,21 @@ def test_plugin_manifests_parse():
     assert marketplace["plugins"][0]["source"] == "./"
 
 
+def test_stages_reference_matches_generator():
+    from founder_pipeline.engine import playbook_markdown
+
+    ref = REPO / "skills" / "founder-pipeline" / "references" / "stages.md"
+    assert ref.exists(), "references/stages.md missing"
+    assert ref.read_text() == playbook_markdown(), (
+        "references/stages.md is stale; regenerate with `founder playbook --markdown`"
+    )
+
+
+def test_skill_is_concise():
+    lines = [line for line in SKILL.read_text().splitlines()]
+    assert len(lines) < 250, f"SKILL.md is {len(lines)} lines; keep it under 250"
+
+
 def test_every_command_in_skill_exists_in_cli():
     tree = _command_tree()
     text = SKILL.read_text()

@@ -27,3 +27,28 @@ From your first idea to a company that doesn't need you in every decision,
 Claude has a job at each stage.
 And at every one, before you commit to the next step,
 ask Claude to argue against it.
+
+## On-screen details
+
+Details visible in the reel that the transcript does not mention, paraphrased:
+
+- Spec template minimum fields: Problem, Done when, Out of scope, shown under the heading "What a spec needs".
+- Shipping cadence shown as a weekday plan, Monday to Friday, with ship days marked.
+- Bug triage shown as three buckets: Now, Next, Later.
+- A decision map example with nodes around "You": approve the hire, vendor contract, pricing change, roadmap, launch date, refund policy, offer letter, ship v2.
+- An MVP chat example: the prompt "Help me scope v1. What's in, and what do we leave out on purpose?" answered with "Version 1 does: booking, reminders".
+- A prototype example shown as a feature grid (Sign-up, Booking, Billing, Settings, Dashboard, Team invites, Notifications, Search) where only Booking is built.
+
+## Sources
+
+- Video: Instagram reel https://www.instagram.com/reel/DgQVPivho5c/ ("Founder's Playbook").
+- The Founder's Playbook: Building an AI-Native Startup (Anthropic, May 2026): https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup. Chapters referenced by this project:
+  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup#the-startup-lifecycle-rebooted-for-2026
+  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup#what-it-means-to-be-a-founder-is-changing
+  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup#idea-stage
+  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup#mvp-stage
+  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup#launch-stage
+  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup#scale-stage
+  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup#same-job-new-rules
+
+This project is unofficial and not affiliated with or endorsed by Anthropic.

@@ -404,6 +404,7 @@ FIXTURES = {
     ),
     "scale.lockin": (
         "# Lock-in audit\n\n"
+        "Customers today: 10\n\n"
         "| Customer | Automations | Integrations | Team workflows | Switching cost |\n"
         "| --- | --- | --- | --- | --- |\n"
         "| Northwind Agency | 12 nightly draft jobs | Slack + Jira | two squads plan inside the app | 3 weeks of migration (estimate) |\n"

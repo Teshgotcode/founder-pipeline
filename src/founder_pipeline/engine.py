@@ -191,12 +191,19 @@ def _check_bullet_pattern(ws, c, step):
 
 
 def _check_table_rows_min(ws, c, step):
-    rows = table_rows(_read(ws, c["artifact"]) or "")
-    if len(rows) < c["n"]:
+    text = _read(ws, c["artifact"])
+    rows = table_rows(text or "")
+    n = c["n"]
+    if c.get("cap_field"):
+        # the artifact states how many there are (e.g. "Customers today: 4");
+        # early companies have fewer than the target, so require min(n, stated)
+        m = re.search(rf"^{re.escape(c['cap_field'])}:\s*(\d+)", text or "", re.M)
+        n = min(n, int(m.group(1)) if m else n)
+    if len(rows) < n:
         return GateResult(
             step["id"], False,
-            _fmt(c.get("fail_msg", "table has fewer than {n} rows"), n=c["n"], row="",
-                 artifact=Path(c["artifact"]).name),
+            _fmt(c.get("fail_msg", "table has fewer than {n} rows"), n=n, row="",
+                 artifact=Path(c["artifact"]).name, count=len(rows)),
         )
     return GateResult(step["id"], True, f"{len(rows)} rows")
 
