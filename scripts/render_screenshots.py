@@ -13,6 +13,7 @@ import tempfile
 from pathlib import Path
 
 from rich.console import Console
+from rich.segment import Segment
 
 import founder_pipeline.cli as cli
 
@@ -32,10 +33,10 @@ def run_to_mid_mvp(tmp: Path) -> None:
     answers, challenge = tmp / "answers.yaml", tmp / "challenge.yaml"
 
     os.chdir(tmp)
-    cli.init(Path("ws"), name="Demo Startup")
-    os.chdir(tmp / "ws")
+    cli.init(Path("acme"), name="Acme")
+    os.chdir(tmp / "acme")
 
-    capture("next.svg", lambda: cli.next_cmd(json_output=False, workspace=Path(".")), "founder next")
+    capture("next.svg", lambda: cli.next_cmd(json_output=False, workspace=Path(".")), "founder next", tmp)
     cli.challenge(stage="pre-idea", idea="A tool that turns client API docs into draft integrations", answers_file=challenge, workspace=Path("."))
     cli.interview(answers_file=answers, workspace=Path("."))
     cli.run_cmd(step="idea.competitors", answers_file=answers, workspace=Path("."))
@@ -55,7 +56,7 @@ def run_to_mid_mvp(tmp: Path) -> None:
                 evidence="5 of 5 interviews confirmed the pain", workspace=Path("."))
     cli.challenge(stage="idea", answers_file=challenge, workspace=Path("."))
     cli.advance(workspace=Path("."))
-    capture("playbook.svg", lambda: cli.playbook(stage="idea", markdown=False, workspace=Path(".")), "founder playbook idea")
+    capture("playbook.svg", lambda: cli.playbook(stage="idea", markdown=False, workspace=Path(".")), "founder playbook idea", tmp)
 
     cli.scope(answers_file=answers, workspace=Path("."))
     cli.run_cmd(step="mvp.architecture", answers_file=answers, workspace=Path("."))
@@ -70,10 +71,20 @@ def run_to_mid_mvp(tmp: Path) -> None:
     cli.signal(signal_type="retention", evidence="three of five early users came back the next week unprompted", workspace=Path("."))
 
 
-def capture(name: str, fn, title: str) -> None:
+def capture(name: str, fn, title: str, home: Path) -> None:
     rec = Console(record=True, width=100, force_terminal=True, color_system="truecolor")
     cli.console = rec
     fn()
+    # the temp dir must never appear in a screenshot: show it as ~; patch the
+    # recorded segments (not the exported SVG) so layout is recomputed
+    prefixes = sorted({str(home), str(home.resolve())}, key=len, reverse=True)
+    buf = rec._record_buffer
+    for i, seg in enumerate(buf):
+        text = seg.text
+        for prefix in prefixes:
+            text = text.replace(prefix, "~")
+        if text != seg.text:
+            buf[i] = Segment(text, seg.style, seg.control)
     out = REPO / "assets" / name
     out.write_text(rec.export_svg(title=title))
     print(f"wrote {out.relative_to(REPO)}")
@@ -83,7 +94,7 @@ def main() -> None:
     tmp = Path(tempfile.mkdtemp(prefix="founder-shots-"))
     try:
         run_to_mid_mvp(tmp)
-        capture("status.svg", lambda: cli.status(workspace=Path(".")), "founder status")
+        capture("status.svg", lambda: cli.status(workspace=Path(".")), "founder status", tmp)
     finally:
         cli.console = Console()
         import shutil

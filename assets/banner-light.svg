@@ -1,40 +1,54 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-label="founder-pipeline: argue against your startup before you build it. Idea, MVP, Launch, Scale stage track with gates between stages and a challenge loop.">
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-label="founder-pipeline: argue against your startup before you build it. Idea, MVP, Launch, Scale stage track with gates between stages and a challenge loop over each gate.">
   <!-- banner-light: ink navy + indigo accent on paper white -->
   <rect width="1280" height="400" fill="#FBFBFD"/>
 
-  <!-- wordmark -->
-  <text x="90" y="122" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="52" font-weight="700" fill="#16233B">founder-pipeline</text>
-  <text x="90" y="172" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="24" fill="#667085">Argue against your startup before you build it.</text>
+  <!-- wordmark, centred on the same axis as the track -->
+  <text x="640" y="115" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="52" font-weight="700" fill="#16233B">founder-pipeline</text>
+  <text x="640" y="163" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="24" fill="#667085">Argue against your startup before you build it.</text>
 
-  <!-- challenge loop arrow (subtle, dashed) -->
-  <path d="M 1010 258 C 1010 216, 200 216, 200 254" fill="none" stroke="#98A2B8" stroke-width="1.5" stroke-dasharray="5 7" stroke-linecap="round"/>
-  <path d="M 193 245 L 200 257 L 207 245" fill="none" stroke="#98A2B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="605" y="212" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-style="italic" fill="#98A2B8">challenge</text>
+  <!-- challenge loops: one small dashed loop over each gate shield, one shared label -->
+  <g fill="none" stroke="#98A2B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 352 286 C 352 258, 388 258, 388 286" stroke-dasharray="5 7"/>
+    <path d="M 382 279 L 388 287 L 394 279"/>
+    <path d="M 622 286 C 622 258, 658 258, 658 286" stroke-dasharray="5 7"/>
+    <path d="M 652 279 L 658 287 L 664 279"/>
+    <path d="M 892 286 C 892 258, 928 258, 928 286" stroke-dasharray="5 7"/>
+    <path d="M 922 279 L 928 287 L 934 279"/>
+  </g>
+  <text x="640" y="252" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-style="italic" fill="#98A2B8">argue against it</text>
 
   <!-- stage track: connector line, then chips, then gate markers between stages -->
-  <line x1="200" y1="300" x2="1010" y2="300" stroke="#D6DAE4" stroke-width="2"/>
+  <line x1="235" y1="300" x2="1045" y2="300" stroke="#D6DAE4" stroke-width="2"/>
 
-  <g font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" text-anchor="middle">
-    <rect x="125" y="273" width="150" height="54" rx="27" fill="#F2F3FF" stroke="#5B5BF7" stroke-width="1.5"/>
-    <text x="200" y="307" fill="#16233B">Idea</text>
-    <rect x="395" y="273" width="150" height="54" rx="27" fill="#F2F3FF" stroke="#5B5BF7" stroke-width="1.5"/>
-    <text x="470" y="307" fill="#16233B">MVP</text>
-    <rect x="665" y="273" width="150" height="54" rx="27" fill="#F2F3FF" stroke="#5B5BF7" stroke-width="1.5"/>
-    <text x="740" y="307" fill="#16233B">Launch</text>
-    <rect x="935" y="273" width="150" height="54" rx="27" fill="#F2F3FF" stroke="#5B5BF7" stroke-width="1.5"/>
-    <text x="1010" y="307" fill="#16233B">Scale</text>
+  <g font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">
+    <g font-size="22" font-weight="600">
+      <rect x="160" y="273" width="150" height="54" rx="27" fill="#F2F3FF" stroke="#5B5BF7" stroke-width="1.5"/>
+      <text x="235" y="307" fill="#16233B">Idea</text>
+      <rect x="430" y="273" width="150" height="54" rx="27" fill="#F2F3FF" stroke="#5B5BF7" stroke-width="1.5"/>
+      <text x="505" y="307" fill="#16233B">MVP</text>
+      <rect x="700" y="273" width="150" height="54" rx="27" fill="#F2F3FF" stroke="#5B5BF7" stroke-width="1.5"/>
+      <text x="775" y="307" fill="#16233B">Launch</text>
+      <rect x="970" y="273" width="150" height="54" rx="27" fill="#F2F3FF" stroke="#5B5BF7" stroke-width="1.5"/>
+      <text x="1045" y="307" fill="#16233B">Scale</text>
+    </g>
+    <g font-size="16" fill="#667085">
+      <text x="235" y="352">Worth building?</text>
+      <text x="505" y="352">What first?</text>
+      <text x="775" y="352">Which processes?</text>
+      <text x="1045" y="352">Holds up without you?</text>
+    </g>
   </g>
 
   <!-- gate markers: shield with check, drawn with paths -->
   <g fill="#FFFFFF" stroke="#5B5BF7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M 328 290 L 342 290 L 342 300 C 342 306, 335 310, 335 310 C 335 310, 328 306, 328 300 Z"/>
-    <path d="M 331.5 299 L 334 302 L 339 295" fill="none"/>
-    <path d="M 598 290 L 612 290 L 612 300 C 612 306, 605 310, 605 310 C 605 310, 598 306, 598 300 Z"/>
-    <path d="M 601.5 299 L 604 302 L 609 295" fill="none"/>
-    <path d="M 868 290 L 882 290 L 882 300 C 882 306, 875 310, 875 310 C 875 310, 868 306, 868 300 Z"/>
-    <path d="M 871.5 299 L 874 302 L 879 295" fill="none"/>
+    <path d="M 363 290 L 377 290 L 377 300 C 377 306, 370 310, 370 310 C 370 310, 363 306, 363 300 Z"/>
+    <path d="M 366.5 299 L 369 302 L 374 295" fill="none"/>
+    <path d="M 633 290 L 647 290 L 647 300 C 647 306, 640 310, 640 310 C 640 310, 633 306, 633 300 Z"/>
+    <path d="M 636.5 299 L 639 302 L 644 295" fill="none"/>
+    <path d="M 903 290 L 917 290 L 917 300 C 917 306, 910 310, 910 310 C 910 310, 903 306, 903 300 Z"/>
+    <path d="M 906.5 299 L 909 302 L 914 295" fill="none"/>
   </g>
 
   <!-- caption under the track -->
-  <text x="605" y="360" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#98A2B8">Every stage ends in a gate that refuses to advance without evidence.</text>
+  <text x="640" y="385" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#98A2B8">Every stage ends in a gate that refuses to advance without evidence.</text>
 </svg>
