@@ -56,12 +56,41 @@ def _write(ws: Path, name: str, text: str) -> Path:
     return path
 
 
+def write_problem(ws: Path, text: str) -> Path:
+    """Shared writer for the interview artifact (LLM path and `founder submit`)."""
+    return _write(ws, "problem.md", text)
+
+
+def write_prototype(ws: Path, spec: str) -> Path:
+    """Write prototype-spec.md plus the PROTOTYPE_TASK brief for a coding agent."""
+    path = _write(ws, "prototype-spec.md", spec)
+    brief_path = stage_dir(ws, "idea") / "PROTOTYPE_TASK.md"
+    brief_path.write_text(
+        "# PROTOTYPE_TASK\n\n"
+        "Build exactly the prototype described below, and nothing else. Give the task "
+        "to a coding agent (Claude Code, Hermes, or similar), or build it manually.\n\n"
+        f"{spec.rstrip()}\n"
+    )
+    console.print(f"[green]Written:[/] {brief_path}")
+    return path
+
+
+def write_guide(ws: Path, guide: str) -> Path:
+    """Write interview-guide.md and make sure the feedback log exists."""
+    path = _write(ws, "interview-guide.md", guide)
+    log_path = stage_dir(ws, "idea") / "feedback-log.md"
+    if not log_path.exists():
+        log_path.write_text(LOG_TEMPLATE)
+        console.print(f"[green]Written:[/] {log_path}")
+    return path
+
+
 @idea_app.command()
 def interview(workspace: Path = WorkspaceOption, answers_file: Path = AnswersOption):
     """Interview the founder until the problem is concrete; writes 01-idea/problem.md."""
     ws = _ws(workspace)
     artifact = _run_step(ws, "idea.interview", "idea_interview.md", answers_file)
-    _write(ws, "problem.md", artifact)
+    write_problem(ws, artifact)
 
 
 @idea_app.command()
@@ -75,18 +104,11 @@ def prototype(
     """Write 01-idea/prototype-spec.md and the PROTOTYPE_TASK brief; optionally run a coding agent."""
     ws = _ws(workspace)
     spec = _run_step(ws, "idea.prototype", "idea_prototype.md", answers_file)
-    _write(ws, "prototype-spec.md", spec)
-    brief_path = stage_dir(ws, "idea") / "PROTOTYPE_TASK.md"
-    brief_path.write_text(
-        "# PROTOTYPE_TASK\n\n"
-        "Build exactly the prototype described below, and nothing else. Give the task "
-        "to a coding agent (Claude Code, Hermes, or similar), or build it manually.\n\n"
-        f"{spec.rstrip()}\n"
-    )
-    console.print(f"[green]Written:[/] {brief_path}")
+    write_prototype(ws, spec)
     if run_agent:
         proto_dir = stage_dir(ws, "idea") / "prototype"
         proto_dir.mkdir(exist_ok=True)
+        brief_path = stage_dir(ws, "idea") / "PROTOTYPE_TASK.md"
         result = subprocess.run(run_agent.replace("{brief}", str(brief_path)), shell=True, cwd=proto_dir)
         if result.returncode != 0:
             raise typer.Exit(result.returncode)
@@ -97,11 +119,7 @@ def test(workspace: Path = WorkspaceOption, answers_file: Path = AnswersOption):
     """Generate the user-test interview guide; writes 01-idea/interview-guide.md and feedback-log.md."""
     ws = _ws(workspace)
     guide = _run_step(ws, "idea.test_guide", "idea_test_guide.md", answers_file)
-    _write(ws, "interview-guide.md", guide)
-    log_path = stage_dir(ws, "idea") / "feedback-log.md"
-    if not log_path.exists():
-        log_path.write_text(LOG_TEMPLATE)
-        console.print(f"[green]Written:[/] {log_path}")
+    write_guide(ws, guide)
 
 
 @idea_app.command("log")
@@ -180,11 +198,25 @@ def gate_prototype(ws: Path) -> GateResult:
     return GateResult("prototype", True, "one core feature, exclusions and an acceptance test listed")
 
 
+def confirmed_testers(ws: Path) -> int:
+    """Testers whose log entry confirms they have the problem."""
+    path = stage_dir(ws, "idea") / "feedback-log.md"
+    if not path.exists():
+        return 0
+    return len(re.findall(r"^- Has the problem: y$", path.read_text(), re.M))
+
+
+def verdict_recorded(ws: Path) -> bool:
+    """True once verdict.md holds a parseable yes/no verdict."""
+    path = stage_dir(ws, "idea") / "verdict.md"
+    return path.exists() and bool(re.search(r"\*\*Verdict:\*\*\s*(yes|no)", path.read_text()))
+
+
 def gate_test(ws: Path) -> GateResult:
     path = stage_dir(ws, "idea") / "feedback-log.md"
     if not path.exists():
         return GateResult("test", False, "feedback-log.md missing — run `founder idea test`, then `founder idea log`")
-    confirmed = len(re.findall(r"^- Has the problem: y$", path.read_text(), re.M))
+    confirmed = confirmed_testers(ws)
     min_testers = load_config(ws).get("min_testers", 5)
     if confirmed < min_testers:
         return GateResult("test", False, f"only {confirmed} of {min_testers} testers confirmed the problem")

@@ -52,25 +52,38 @@ def ops(workspace: Path = WorkspaceOption, answers_file: Path = AnswersOption):
     for step, prompt_file, name in OPS_STEPS:
         system = (PROMPTS / prompt_file).read_text() + "\n\nThe MVP scope, for context:\n" + context
         artifact = run_session(build_llm(ws), system, answers=_answers(answers_file), step=step)
-        path = stage_dir(ws, "launch") / name
-        path.write_text(artifact.rstrip() + "\n")
-        console.print(f"[green]Written:[/] {path}")
+        write_ops_doc(ws, name, artifact)
+
+
+def check_ops_doc(ws: Path, name: str) -> GateResult:
+    """One launch operating doc: exists, substantial, and step-specific checks."""
+    path = stage_dir(ws, "launch") / name
+    if not path.exists():
+        return GateResult("ops", False, f"{name} missing — run `founder launch ops`")
+    text = path.read_text()
+    if len(text) < 200:
+        return GateResult("ops", False, f"{name} is too short to be a real operating doc")
+    if name == "spec-template.md" and len(_checkbox_items(text)) < 3:
+        return GateResult("ops", False, "spec-template.md needs at least 3 definition-of-ready items")
+    if name == "bug-triage.md" and "severity" not in text.lower():
+        return GateResult("ops", False, "bug-triage.md must define severity levels")
+    return GateResult("ops", True, f"{name} is a real operating doc")
 
 
 def gate_ops(ws: Path) -> GateResult:
-    d = stage_dir(ws, "launch")
     for name in OPS_FILES:
-        path = d / name
-        if not path.exists():
-            return GateResult("ops", False, f"{name} missing — run `founder launch ops`")
-        text = path.read_text()
-        if len(text) < 200:
-            return GateResult("ops", False, f"{name} is too short to be a real operating doc")
-        if name == "spec-template.md" and len(_checkbox_items(text)) < 3:
-            return GateResult("ops", False, "spec-template.md needs at least 3 definition-of-ready items")
-        if name == "bug-triage.md" and "severity" not in text.lower():
-            return GateResult("ops", False, "bug-triage.md must define severity levels")
+        result = check_ops_doc(ws, name)
+        if not result.passed:
+            return result
     return GateResult("ops", True, "cadence, spec template, bug triage, and weekly metrics all exist")
+
+
+def write_ops_doc(ws: Path, name: str, text: str) -> Path:
+    """Shared writer for one launch operating doc."""
+    path = stage_dir(ws, "launch") / name
+    path.write_text(text.rstrip() + "\n")
+    console.print(f"[green]Written:[/] {path}")
+    return path
 
 
 @launch_app.command("spec")

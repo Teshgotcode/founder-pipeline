@@ -47,15 +47,33 @@ def _ops_context(ws: Path) -> str:
     return "\n\n".join(parts) if parts else "No launch ops docs yet."
 
 
+def _write_doc(ws: Path, name: str, text: str) -> Path:
+    """Shared writer for one scale-stage artifact."""
+    path = stage_dir(ws, "scale") / name
+    path.write_text(text.rstrip() + "\n")
+    console.print(f"[green]Written:[/] {path}")
+    return path
+
+
+def write_decisions(ws: Path, text: str) -> Path:
+    return _write_doc(ws, "decisions.md", text)
+
+
+def write_away_week(ws: Path, text: str) -> Path:
+    return _write_doc(ws, "away-week.md", text)
+
+
+def write_delegation_plan(ws: Path, text: str) -> Path:
+    return _write_doc(ws, "delegation-plan.md", text)
+
+
 @scale_app.command("map")
 def map_cmd(workspace: Path = WorkspaceOption, answers_file: Path = AnswersOption):
     """Interview the founder about every decision still going through them; writes 04-scale/decisions.md."""
     ws = _ws(workspace)
     system = (PROMPTS / "scale_map.md").read_text() + "\n\nLaunch ops context:\n" + _ops_context(ws)
     artifact = run_session(build_llm(ws), system, answers=_answers(answers_file), step="scale.map")
-    path = stage_dir(ws, "scale") / "decisions.md"
-    path.write_text(artifact.rstrip() + "\n")
-    console.print(f"[green]Written:[/] {path}")
+    write_decisions(ws, artifact)
     result = gate_decisions(ws)
     if not result.passed:
         console.print(f"[red]decisions.md fails its gate:[/] {result.message}")
@@ -75,9 +93,7 @@ def away_test(workspace: Path = WorkspaceOption, answers_file: Path = AnswersOpt
     answers = _answers(answers_file)
     llm = build_llm(ws)
     week = run_session(llm, prompt + context, answers=answers, step="scale.away_week")
-    week_path = stage_dir(ws, "scale") / "away-week.md"
-    week_path.write_text(week.rstrip() + "\n")
-    console.print(f"[green]Written:[/] {week_path}")
+    week_path = write_away_week(ws, week)
     plan_system = (
         prompt
         + context
@@ -86,9 +102,7 @@ def away_test(workspace: Path = WorkspaceOption, answers_file: Path = AnswersOpt
         + "\n\nNow write ONLY the phase 2 delegation plan."
     )
     plan = run_session(llm, plan_system, answers=answers, step="scale.delegation_plan")
-    plan_path = stage_dir(ws, "scale") / "delegation-plan.md"
-    plan_path.write_text(plan.rstrip() + "\n")
-    console.print(f"[green]Written:[/] {plan_path}")
+    plan_path = write_delegation_plan(ws, plan)
     result = gate_delegation(ws)
     if not result.passed:
         console.print(f"[red]delegation-plan.md fails its gate:[/] {result.message}")

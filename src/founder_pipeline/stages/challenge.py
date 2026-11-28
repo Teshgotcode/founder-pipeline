@@ -23,6 +23,13 @@ def collect_artifacts(ws: Path, stage: str) -> str:
     return "\n\n".join(parts) if parts else "No artifacts yet."
 
 
+def write_challenge_file(ws: Path, stage: str, text: str) -> Path:
+    """Shared writer for a challenge artifact (LLM path and `founder submit`)."""
+    path = challenge_path(ws, stage)
+    path.write_text(text if text.endswith("\n") else text + "\n")
+    return path
+
+
 def run_challenge(ws: Path, stage: str, idea: str | None = None, answers: list[str] | None = None) -> Path:
     if stage not in VALID_STAGES:
         raise ValueError(f"unknown stage {stage!r}; expected one of {', '.join(VALID_STAGES)}")
@@ -65,6 +72,5 @@ def run_challenge(ws: Path, stage: str, idea: str | None = None, answers: list[s
         else:
             raise ValueError(f"no response provided for counterargument {i}")
         lines += [f"### Counterargument {i}", c, "", f"**Response:** {response}", ""]
-    path = challenge_path(ws, stage)
-    path.write_text("\n".join(lines))
+    path = write_challenge_file(ws, stage, "\n".join(lines))
     return path

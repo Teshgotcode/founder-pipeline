@@ -1,0 +1,203 @@
+"""Agent mode: next/prompt/submit drive the whole pipeline with no LLM."""
+
+import json
+
+from typer.testing import CliRunner
+
+from founder_pipeline.cli import app
+from founder_pipeline.mock_fixtures import FIXTURES
+
+runner = CliRunner()
+
+# The fixture key for the weekly-metrics step differs from the step name.
+FIXTURE_KEY = {"launch.weekly_metrics": "launch.metrics"}
+
+EXPECTED_SEQUENCE = [
+    "pre-idea",
+    "idea.interview",
+    "idea.prototype",
+    "idea.test_guide",
+    "idea.log",
+    "idea.verdict",
+    "challenge",
+    "advance",
+    "mvp.scope",
+    "challenge",
+    "advance",
+    "launch.cadence",
+    "launch.spec_template",
+    "launch.bug_triage",
+    "launch.weekly_metrics",
+    "challenge",
+    "advance",
+    "scale.map",
+    "scale.away_week",
+    "scale.delegation_plan",
+    "challenge",
+    "advance",
+    "complete",
+]
+
+
+def _init(tmp_path):
+    ws = tmp_path / "ws"
+    res = runner.invoke(app, ["init", str(ws), "--name", "Test Startup"])
+    assert res.exit_code == 0, res.output
+    return ws
+
+
+def _next(ws):
+    res = runner.invoke(app, ["next", "--json", "--workspace", str(ws)])
+    assert res.exit_code == 0, res.output
+    return json.loads(res.output)
+
+
+def _submit(ws, step, text):
+    return runner.invoke(app, ["submit", step, "-", "--workspace", str(ws)], input=text)
+
+
+def _challenge_text():
+    return (
+        "### Counterargument 1\n"
+        "Nobody has shown they want this. Kill criteria: testers shrug at the prototype. "
+        "Evidence that would change my mind: testers ask when they can buy it.\n\n"
+        "**Response:** Five testers said they would pay; two already asked to buy.\n\n"
+        "### Counterargument 2\n"
+        "An existing tool covers this. Kill criteria: testers already pay for one. "
+        "Evidence that would change my mind: testers describe workarounds they hate.\n\n"
+        "**Response:** Existing tools only cover the doc-conversion half of the work.\n"
+    )
+
+
+def _log_testers(ws, n=5):
+    for i in range(n):
+        res = runner.invoke(
+            app, ["idea", "log", "--who", f"tester {i}", "--has-problem", "y",
+                  "--would-use", "y", "--workspace", str(ws)]
+        )
+        assert res.exit_code == 0, res.output
+
+
+def _do_step(ws, step):
+    """Perform one step the way an agent would: prompt, then act."""
+    if step in ("complete",):
+        return
+    if step == "idea.log":
+        _log_testers(ws)
+        return
+    if step == "idea.verdict":
+        res = runner.invoke(app, ["idea", "verdict", "yes", "--reason", "testers want it",
+                                  "--workspace", str(ws)])
+    elif step == "advance":
+        res = runner.invoke(app, ["advance", "--workspace", str(ws)])
+    elif step in ("challenge", "pre-idea"):
+        res = _submit(ws, step, _challenge_text())
+    else:
+        res = runner.invoke(app, ["prompt", step, "--workspace", str(ws)])
+        assert res.exit_code == 0, res.output
+        fixture = FIXTURES[FIXTURE_KEY.get(step, step)]
+        res = _submit(ws, step, fixture)
+    assert res.exit_code == 0, res.output
+
+
+def test_full_pipeline_via_next_prompt_submit_reaches_complete(tmp_path):
+    """next() at every point of a full run; only agent-mode commands drive it."""
+    ws = _init(tmp_path)
+    first = _next(ws)
+    assert first["step"] == "pre-idea"
+    assert first["gate_status"] == "fail"
+    assert "00-challenge.md missing" in first["why"]
+    for step in EXPECTED_SEQUENCE:
+        info = _next(ws)
+        assert info["step"] == step, info
+        _do_step(ws, step)
+    final = _next(ws)
+    assert final["step"] == "complete"
+    status = runner.invoke(app, ["status", "--workspace", str(ws)])
+    assert "complete" in status.output
+
+
+def test_submit_fails_gate_but_saves(tmp_path):
+    ws = _init(tmp_path)
+    res = _submit(ws, "idea.interview", "## Who has it\neveryone\n")
+    assert res.exit_code == 1
+    assert (ws / "01-idea" / "problem.md").exists()
+    assert "FAIL" in res.output
+    res = _submit(ws, "idea.interview", FIXTURES["idea.interview"])
+    assert res.exit_code == 0, res.output
+    assert "PASS" in res.output
+
+
+def test_submit_strips_sentinels_and_runs_followups(tmp_path):
+    ws = _init(tmp_path)
+    res = _submit(ws, "idea.interview", f"<<<ARTIFACT\n{FIXTURES['idea.interview']}\nARTIFACT>>>")
+    assert res.exit_code == 0, res.output
+    assert "<<<ARTIFACT" not in (ws / "01-idea" / "problem.md").read_text()
+    res = _submit(ws, "idea.prototype", FIXTURES["idea.prototype"])
+    assert res.exit_code == 0, res.output
+    assert (ws / "01-idea" / "PROTOTYPE_TASK.md").exists()
+    res = _submit(ws, "mvp.scope", FIXTURES["mvp.scope"])
+    assert res.exit_code == 0, res.output
+    assert (ws / "02-mvp" / "BUILD_TASK.md").exists()
+    state = json.loads((ws / "state.json").read_text())
+    assert state["submissions"]["mvp.scope"]["passed"] is True
+
+
+def test_submit_challenge_targets_current_stage(tmp_path):
+    ws = _init(tmp_path)
+    res = _submit(ws, "pre-idea", _challenge_text())
+    assert res.exit_code == 0, res.output
+    assert (ws / "00-challenge.md").exists()
+    res = _submit(ws, "challenge", _challenge_text())
+    assert res.exit_code == 0, res.output
+    assert (ws / "01-idea" / "challenge.md").exists()
+
+
+def test_prompt_includes_injected_context_and_output_format(tmp_path):
+    ws = _init(tmp_path)
+    (ws / "01-idea" / "problem.md").write_text(FIXTURES["idea.interview"])
+    res = runner.invoke(app, ["prompt", "mvp.scope", "--workspace", str(ws)])
+    assert res.exit_code == 0, res.output
+    assert "## Does" in res.output  # the prompt body
+    assert "## Problem" in res.output  # injected context
+    assert "founder submit mvp.scope" in res.output
+    res = runner.invoke(app, ["prompt", "--list"])
+    assert "idea.interview" in res.output
+    assert "scale.delegation_plan" in res.output
+
+
+def test_prompt_stage_challenge_injects_artifacts(tmp_path):
+    ws = _init(tmp_path)
+    (ws / "01-idea" / "problem.md").write_text(FIXTURES["idea.interview"])
+    res = runner.invoke(app, ["prompt", "challenge", "--workspace", str(ws)])
+    assert res.exit_code == 0, res.output
+    assert "## problem.md" in res.output
+
+
+def test_prompt_scale_away_week_injects_decisions(tmp_path):
+    ws = _init(tmp_path)
+    (ws / "04-scale" / "decisions.md").write_text(FIXTURES["scale.map"])
+    res = runner.invoke(app, ["prompt", "scale.away_week", "--workspace", str(ws)])
+    assert res.exit_code == 0, res.output
+    assert "Ship or hold a release to production" in res.output
+
+
+def test_next_advance_step_names_failing_gate(tmp_path):
+    ws = _init(tmp_path)
+    _submit(ws, "pre-idea", _challenge_text())
+    _submit(ws, "idea.interview", FIXTURES["idea.interview"])
+    _submit(ws, "idea.prototype", FIXTURES["idea.prototype"])
+    _submit(ws, "idea.test_guide", FIXTURES["idea.test_guide"])
+    _log_testers(ws)
+    res = runner.invoke(app, ["idea", "verdict", "yes", "--reason", "ok", "--workspace", str(ws)])
+    assert res.exit_code == 0, res.output
+    _submit(ws, "challenge", _challenge_text())
+    info = _next(ws)
+    assert info["step"] == "advance"
+    assert info["gate_status"] == "pass"
+    # A failing gate is named with its fix: break the verdict, expect the reason.
+    (ws / "01-idea" / "verdict.md").write_text("# Verdict\n\n**Verdict:** no\n\n**Reason:** nah\n")
+    info = _next(ws)
+    assert info["step"] == "advance"
+    assert info["gate_status"] == "fail"
+    assert "verdict is no" in info["why"]

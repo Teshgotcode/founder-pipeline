@@ -1,12 +1,14 @@
 """CLI: founder init/status/gate/advance/challenge, plus the idea stage steps."""
 
 import json
+import sys
 from pathlib import Path
 
 import typer
 from rich.console import Console
 from rich.table import Table
 
+from .agent import PROMPT_STEPS, next_action, prompt_for, submit_artifact
 from .gates import run_gates
 from .session import load_answers
 from .stages.challenge import VALID_STAGES, run_challenge
@@ -127,6 +129,68 @@ def challenge(stage: str = typer.Argument(None, help="pre-idea, idea, mvp, launc
         console.print(f"[red]{e}[/]")
         raise typer.Exit(1)
     console.print(f"[green]Challenge written:[/] {path}")
+
+
+@app.command("next")
+def next_cmd(json_output: bool = typer.Option(False, "--json", help="Emit the next action as JSON."),
+             workspace: Path = WorkspaceOption):
+    """Print the single next action, from state.json plus the files on disk."""
+    ws = _resolve(workspace)
+    info = next_action(ws)
+    if json_output:
+        print(json.dumps(info, indent=2))
+        return
+    console.print(f"[bold]{info['step']}[/] (stage: {info['stage']}) — {info['why']}")
+    if info["command"]:
+        console.print(f"  command: {info['command']}")
+    if info["prompt_path"]:
+        console.print(f"  prompt: {info['prompt_path']}")
+    if info["artifact_paths"]:
+        console.print(f"  artifacts: {', '.join(info['artifact_paths'])}")
+    if info["gate_status"]:
+        console.print(f"  gate: {info['gate_status']}")
+
+
+@app.command()
+def prompt(step: str = typer.Argument(None, help="Step name; see --list."),
+           list_steps: bool = typer.Option(False, "--list", help="List the agent-mode steps."),
+           workspace: Path = WorkspaceOption):
+    """Print a step's prompt with the workspace context the LLM path injects."""
+    if list_steps or step is None:
+        for name in PROMPT_STEPS:
+            console.print(name)
+        return
+    ws = _resolve(workspace)
+    try:
+        text = prompt_for(ws, step)
+    except ValueError as e:
+        console.print(f"[red]{e}[/]")
+        raise typer.Exit(1)
+    print(text)
+
+
+@app.command()
+def submit(step: str = typer.Argument(..., help="Step name; see `founder prompt --list`."),
+           file: Path = typer.Argument(..., help="Artifact file to save, or - for stdin."),
+           workspace: Path = WorkspaceOption):
+    """Save an agent-written artifact to its canonical path and run the step's gate."""
+    ws = _resolve(workspace)
+    if str(file) == "-":
+        text = sys.stdin.read()
+    else:
+        if not file.exists():
+            console.print(f"[red]File not found:[/] {file}")
+            raise typer.Exit(1)
+        text = file.read_text()
+    try:
+        paths, results = submit_artifact(ws, step, text)
+    except ValueError as e:
+        console.print(f"[red]{e}[/]")
+        raise typer.Exit(1)
+    for p in paths:
+        console.print(f"[green]Written:[/] {p}")
+    if results:
+        _print_gates(results)
 
 
 def main():

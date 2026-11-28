@@ -42,22 +42,33 @@ def _build_task(scope_text: str) -> str:
     )
 
 
+def write_scope(ws: Path, scope_text: str) -> tuple[Path, GateResult]:
+    """Shared writer: saves scope.md and returns its gate result."""
+    path = stage_dir(ws, "mvp") / "scope.md"
+    path.write_text(scope_text.rstrip() + "\n")
+    console.print(f"[green]Written:[/] {path}")
+    return path, gate_scope(ws)
+
+
+def write_build_task(ws: Path, scope_text: str) -> Path:
+    """Follow-up: the BUILD_TASK brief for a coding agent."""
+    brief_path = stage_dir(ws, "mvp") / "BUILD_TASK.md"
+    brief_path.write_text(_build_task(scope_text))
+    console.print(f"[green]Written:[/] {brief_path}")
+    return brief_path
+
+
 @mvp_app.command()
 def scope(workspace: Path = WorkspaceOption, answers_file: Path = AnswersOption):
     """Decide what v1 DOES and leaves out; writes 02-mvp/scope.md and BUILD_TASK.md."""
     ws = _ws(workspace)
     system = (PROMPTS / "mvp_scope.md").read_text() + "\n\nFounder context:\n" + _problem_context(ws)
     artifact = run_session(build_llm(ws), system, answers=_answers(answers_file), step="mvp.scope")
-    path = stage_dir(ws, "mvp") / "scope.md"
-    path.write_text(artifact.rstrip() + "\n")
-    console.print(f"[green]Written:[/] {path}")
-    result = gate_scope(ws)
+    _, result = write_scope(ws, artifact)
     if not result.passed:
         console.print(f"[red]scope.md fails its gate:[/] {result.message}")
         raise typer.Exit(1)
-    brief_path = stage_dir(ws, "mvp") / "BUILD_TASK.md"
-    brief_path.write_text(_build_task(artifact))
-    console.print(f"[green]Written:[/] {brief_path}")
+    write_build_task(ws, artifact)
 
 
 def gate_scope(ws: Path) -> GateResult:
