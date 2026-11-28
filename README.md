@@ -5,10 +5,7 @@
   </picture>
 </p>
 
-<h1 align="center">founder-pipeline</h1>
-
-<p align="center">Argue against your startup before you build it.<br>
-The Founder's Playbook as a command-line pipeline: four stages, artifact gates,
+<p align="center"><b>The Founder's Playbook as an agent skill and CLI:</b> four stages, evidence gates,<br>
 and a challenge that argues against you before every advance.</p>
 
 <p align="center">
