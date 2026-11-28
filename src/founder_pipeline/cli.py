@@ -1,6 +1,9 @@
-"""CLI: founder init/status/gate/advance/challenge, plus the idea stage steps."""
+"""CLI: generic engine commands (run/skip/playbook/next/prompt/submit) plus the
+per-stage aliases, which are thin wrappers onto the same engine."""
 
 import json
+import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -8,28 +11,51 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from .agent import PROMPT_STEPS, next_action, prompt_for, submit_artifact
-from .gates import run_gates
+from . import engine
+from .gates import checkbox_items
+from .engine import (
+    LAUNCH_OPS_STEPS,
+    LOG_TEMPLATE,
+    next_action,
+    prompt_for,
+    run_challenge,
+    run_gates,
+    run_step,
+    skip_step,
+    step_done,
+    submit_artifact,
+)
+from .playbook import STAGES, STEPS, STAGE_META
 from .session import load_answers
-from .stages.challenge import VALID_STAGES, run_challenge
-from .stages.idea import idea_app
-from .stages.launch import launch_app
-from .stages.mvp import mvp_app
-from .stages.scale import scale_app
-from .state import STAGES, init_workspace, load_state, require_workspace, save_state
+from .state import init_workspace, load_state, require_workspace, save_state, stage_dir
 
 app = typer.Typer(help="The Founder's Playbook as a pipeline.", no_args_is_help=True)
+console = Console()
+
+idea_app = typer.Typer(help="Idea stage (aliases onto the engine).", no_args_is_help=True)
+mvp_app = typer.Typer(help="MVP stage (aliases onto the engine).", no_args_is_help=True)
+launch_app = typer.Typer(help="Launch stage (aliases onto the engine).", no_args_is_help=True)
+scale_app = typer.Typer(help="Scale stage (aliases onto the engine).", no_args_is_help=True)
 app.add_typer(idea_app, name="idea")
 app.add_typer(mvp_app, name="mvp")
 app.add_typer(launch_app, name="launch")
 app.add_typer(scale_app, name="scale")
-console = Console()
 
 WorkspaceOption = typer.Option(None, "--workspace", "-w", help="Workspace directory (default: walk up from cwd).")
+AnswersOption = typer.Option(None, "--answers-file", help="YAML list of answers, one per question, for non-interactive runs.")
 
 
 def _resolve(workspace: Path | None, json_output: bool = False) -> Path:
     return require_workspace(workspace, json_output=json_output)
+
+
+def _answers(answers_file: Path | None) -> list[str] | None:
+    if answers_file is not None:
+        return load_answers(answers_file)
+    if not sys.stdin.isatty():
+        console.print("[red]Pass --answers-file when not interactive.[/]")
+        raise typer.Exit(1)
+    return None
 
 
 def _current_stage(state: dict) -> str:
@@ -49,9 +75,28 @@ def _print_gates(results):
         raise typer.Exit(1)
 
 
+def _run(ws: Path, step_id: str, answers_file: Path | None, idea: str | None = None):
+    """Run one step through the engine and report the gate."""
+    answers = _answers(answers_file)
+    try:
+        paths, results = run_step(ws, step_id, answers=answers, idea=idea)
+    except ValueError as e:
+        console.print(f"[red]{e}[/]")
+        raise typer.Exit(1)
+    for p in paths:
+        console.print(f"[green]Written:[/] {p}")
+    failed = [r for r in results if not r.passed]
+    if failed:
+        console.print(f"[red]{step_id} fails its gate:[/] {failed[0].message}")
+        raise typer.Exit(1)
+    return paths
+
+
+# ---------------------------------------------------------------- engine commands
+
+
 @app.command()
-def init(directory: Path = typer.Argument(..., help="Where to create the workspace."),
-         name: str = typer.Option(..., "--name", help="Startup name.")):
+def init(directory: Path = typer.Argument(..., help="Where to create the workspace."), name: str = typer.Option(..., "--name", help="Startup name.")):
     ws = init_workspace(directory, name)
     console.print(f"[green]Workspace created:[/] {ws}")
 
@@ -70,18 +115,27 @@ def status(workspace: Path = WorkspaceOption):
     if stage == "done":
         table.add_row("(end)", "complete")
     console.print(table)
-    if stage != "done":
-        gate_table = Table("Gate", "Status", "Detail")
-        for r in run_gates(ws, stage):
-            gate_table.add_row(
-                r.name, "[green]PASS[/]" if r.passed else "[red]FAIL[/]", r.message
-            )
-        console.print(gate_table)
+    if stage == "done":
+        return
+    skipped = state.get("skipped", {})
+    steps = Table("Step", "Required", "Status")
+    for s in (x for x in STEPS if x["stage"] == stage):
+        if s["id"] in skipped:
+            mark = "skipped"
+        elif step_done(ws, s):
+            mark = "done"
+        else:
+            mark = "pending"
+        steps.add_row(s["id"], "required" if s["required"] else "optional", mark)
+    console.print(steps)
+    gate_table = Table("Gate", "Status", "Detail")
+    for r in run_gates(ws, stage):
+        gate_table.add_row(r.name, "[green]PASS[/]" if r.passed else "[red]FAIL[/]", r.message)
+    console.print(gate_table)
 
 
 @app.command()
-def gate(stage: str = typer.Argument(None, help="Stage (default: current)."),
-         workspace: Path = WorkspaceOption):
+def gate(stage: str = typer.Argument(None, help="Stage (default: current)."), workspace: Path = WorkspaceOption):
     ws = _resolve(workspace)
     state = load_state(ws)
     stage = stage or _current_stage(state)
@@ -110,6 +164,54 @@ def advance(workspace: Path = WorkspaceOption):
     console.print(f"[green]{stage} complete.[/] Next: {state['current_stage']}")
 
 
+@app.command("run")
+def run_cmd(step: str = typer.Argument(..., help="Step id; see `founder playbook`."),
+            idea: str = typer.Option(None, "--idea", help="Startup description (for the pre-idea challenge)."),
+            answers_file: Path = AnswersOption,
+            workspace: Path = WorkspaceOption):
+    """Run one playbook step on the LLM path."""
+    _run(_resolve(workspace), step, answers_file, idea=idea)
+
+
+@app.command()
+def skip(step: str = typer.Argument(..., help="Step id, e.g. idea.competitors."),
+         reason: str = typer.Option(..., "--reason", help="Why you are skipping this step."),
+         workspace: Path = WorkspaceOption):
+    """Record why a step is skipped; `next` stops offering it."""
+    ws = _resolve(workspace)
+    try:
+        skip_step(ws, step, reason)
+    except ValueError as e:
+        console.print(f"[red]{e}[/]")
+        raise typer.Exit(1)
+    console.print(f"[green]Skipped {step}:[/] {reason}")
+
+
+@app.command()
+def playbook(stage: str = typer.Argument(None, help="One stage (pre-idea, idea, mvp, launch, scale)."),
+             markdown: bool = typer.Option(False, "--markdown", help="Print as markdown."),
+             workspace: Path = WorkspaceOption):
+    """Print the stage goal, exit criteria, pitfalls and steps."""
+    if stage is not None and stage not in STAGE_META:
+        console.print(f"[red]Unknown stage {stage!r}. Expected one of: {', '.join(STAGE_META)}[/]")
+        raise typer.Exit(1)
+    if markdown:
+        print(engine.playbook_markdown(stage))
+        return
+    for st in ([stage] if stage else ["pre-idea", *STAGES]):
+        meta = STAGE_META[st]
+        console.print(f"[bold]{st}[/] — {meta['goal']}")
+        console.print(f"Exit question: {meta['exit_question']}")
+        for c in meta["exit_criteria"]:
+            console.print(f"  exit: {c}")
+        for p in meta["pitfalls"]:
+            console.print(f"  pitfall: {p}")
+        table = Table("Step", "Required", "Source", "Artifact")
+        for s in (x for x in STEPS if x["stage"] == st):
+            table.add_row(s["id"], "yes" if s["required"] else "optional", s["source"], ", ".join(s.get("artifacts", [])))
+        console.print(table)
+
+
 @app.command()
 def challenge(stage: str = typer.Argument(None, help="pre-idea, idea, mvp, launch or scale (default: current)."),
               idea: str = typer.Option(None, "--idea", help="Startup description (for pre-idea)."),
@@ -136,7 +238,8 @@ def next_cmd(json_output: bool = typer.Option(False, "--json", help="Emit the ne
     if json_output:
         print(json.dumps(info, indent=2))
         return
-    console.print(f"[bold]{info['step']}[/] (stage: {info['stage']}) — {info['why']}")
+    optional = " (optional)" if info.get("optional") else ""
+    console.print(f"[bold]{info['step']}[/]{optional} (stage: {info['stage']}) — {info['why']}")
     if info["command"]:
         console.print(f"  command: {info['command']}")
     if info["prompt_path"]:
@@ -153,7 +256,7 @@ def prompt(step: str = typer.Argument(None, help="Step name; see --list."),
            workspace: Path = WorkspaceOption):
     """Print a step's prompt with the workspace context the LLM path injects."""
     if list_steps or step is None:
-        for name in PROMPT_STEPS:
+        for name in dict.fromkeys(s["id"] for s in STEPS if s["kind"] in ("chat", "challenge")):
             console.print(name)
         return
     ws = _resolve(workspace)
@@ -187,6 +290,143 @@ def submit(step: str = typer.Argument(..., help="Step name; see `founder prompt 
         console.print(f"[green]Written:[/] {p}")
     if results:
         _print_gates(results)
+
+
+# ---------------------------------------------------------------- aliases
+
+
+@idea_app.command()
+def interview(workspace: Path = WorkspaceOption, answers_file: Path = AnswersOption):
+    """Interview the founder until the problem is concrete; writes 01-idea/problem.md."""
+    _run(_resolve(workspace), "idea.interview", answers_file)
+
+
+@idea_app.command()
+def prototype(workspace: Path = WorkspaceOption,
+              answers_file: Path = AnswersOption,
+              run_agent: str = typer.Option(
+                  None, "--run-agent", help="Shell command that builds the prototype; {brief} is replaced by the brief path.")):
+    """Write 01-idea/prototype-spec.md and the PROTOTYPE_TASK brief; optionally run a coding agent."""
+    ws = _resolve(workspace)
+    paths = _run(ws, "idea.prototype", answers_file)
+    if run_agent:
+        brief_path = ws / "01-idea" / "PROTOTYPE_TASK.md"
+        proto_dir = stage_dir(ws, "idea") / "prototype"
+        proto_dir.mkdir(exist_ok=True)
+        result = subprocess.run(run_agent.replace("{brief}", str(brief_path)), shell=True, cwd=proto_dir)
+        if result.returncode != 0:
+            raise typer.Exit(result.returncode)
+    _ = paths
+
+
+@idea_app.command("test")
+def test(workspace: Path = WorkspaceOption, answers_file: Path = AnswersOption):
+    """Generate the user-test interview guide; writes 01-idea/interview-guide.md and feedback-log.md."""
+    _run(_resolve(workspace), "idea.test_guide", answers_file)
+
+
+@idea_app.command("log")
+def log_entry(who: str = typer.Option(..., "--who", help="Who you put the prototype in front of."),
+              has_problem: str = typer.Option(..., "--has-problem", help="Does this person have the problem? y or n."),
+              would_use: str = typer.Option(..., "--would-use", help="Would they use the prototype? y or n."),
+              notes: str = typer.Option("", "--notes", help="Anything worth remembering."),
+              workspace: Path = WorkspaceOption):
+    """Append one tester entry to 01-idea/feedback-log.md."""
+    if has_problem not in ("y", "n") or would_use not in ("y", "n"):
+        console.print("[red]--has-problem and --would-use must be y or n.[/]")
+        raise typer.Exit(1)
+    ws = _resolve(workspace)
+    log_path = stage_dir(ws, "idea") / "feedback-log.md"
+    if not log_path.exists():
+        log_path.write_text(LOG_TEMPLATE)
+    with log_path.open("a") as f:
+        f.write(
+            f"### Tester: {who}\n"
+            f"- Has the problem: {has_problem}\n"
+            f"- Would use: {would_use}\n"
+            f"- Notes: {notes}\n\n"
+        )
+    console.print(f"[green]Logged:[/] {who}")
+
+
+@idea_app.command()
+def verdict(answer: str = typer.Argument(..., help="yes or no."),
+            reason: str = typer.Option(..., "--reason", help="Why you decided this."),
+            workspace: Path = WorkspaceOption):
+    """Record the go/no-go verdict in 01-idea/verdict.md."""
+    if answer not in ("yes", "no"):
+        console.print("[red]Verdict must be yes or no.[/]")
+        raise typer.Exit(1)
+    ws = _resolve(workspace)
+    path = stage_dir(ws, "idea") / "verdict.md"
+    path.write_text(f"# Verdict\n\n**Verdict:** {answer}\n\n**Reason:** {reason}\n")
+    console.print(f"[green]Written:[/] {path}")
+    if answer == "no":
+        console.print("[yellow]Verdict is no: the idea stage gate will not pass.[/]")
+
+
+@mvp_app.command()
+def scope(workspace: Path = WorkspaceOption, answers_file: Path = AnswersOption):
+    """Decide what v1 DOES and leaves out; writes 02-mvp/scope.md and BUILD_TASK.md."""
+    _run(_resolve(workspace), "mvp.scope", answers_file)
+
+
+@launch_app.command("ops")
+def ops(workspace: Path = WorkspaceOption, answers_file: Path = AnswersOption):
+    """Design the operating system: writes the four 03-launch operating docs."""
+    ws = _resolve(workspace)
+    for step_id in LAUNCH_OPS_STEPS:
+        _run(ws, step_id, answers_file)
+
+
+@launch_app.command("spec")
+def spec(feature: str = typer.Argument(..., help="Feature name; the spec file is named from it."),
+         workspace: Path = WorkspaceOption):
+    """Create 03-launch/specs/<slug>.md from the spec template's checklist."""
+    ws = _resolve(workspace)
+    template_path = stage_dir(ws, "launch") / "spec-template.md"
+    if not template_path.exists():
+        console.print("[red]03-launch/spec-template.md missing — run `founder launch ops` first.[/]")
+        raise typer.Exit(1)
+    slug = re.sub(r"[^a-z0-9]+", "-", feature.lower()).strip("-") or "spec"
+    items = [f"- [ ] {item}" for _, item in checkbox_items(template_path.read_text())]
+    path = stage_dir(ws, "launch") / "specs" / f"{slug}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"# Spec: {feature}\n\n" + "\n".join(items) + "\n")
+    console.print(f"[green]Written:[/] {path}")
+
+
+@launch_app.command("check-spec")
+def check_spec(file: Path = typer.Argument(..., help="Spec file to validate.")):
+    """Exit 1 listing every definition-of-ready item that is not filled."""
+    if not file.exists():
+        console.print(f"[red]File not found:[/] {file}")
+        raise typer.Exit(1)
+    unfilled = []
+    for checked, item in checkbox_items(file.read_text()):
+        m = re.search(r":\s*(.*)$", item)
+        filled = checked and m and m.group(1).strip() and re.fullmatch(r"<[^>]*>", m.group(1).strip()) is None
+        if not filled:
+            unfilled.append(item)
+    if unfilled:
+        for item in unfilled:
+            console.print(f"[red]Not filled:[/] {item}")
+        raise typer.Exit(1)
+    console.print("[green]All definition-of-ready items are filled.[/]")
+
+
+@scale_app.command("map")
+def map_cmd(workspace: Path = WorkspaceOption, answers_file: Path = AnswersOption):
+    """Interview the founder about every decision still going through them; writes 04-scale/decisions.md."""
+    _run(_resolve(workspace), "scale.map", answers_file)
+
+
+@scale_app.command("away-test")
+def away_test(workspace: Path = WorkspaceOption, answers_file: Path = AnswersOption):
+    """Simulate the founder away for a week; writes away-week.md and delegation-plan.md."""
+    ws = _resolve(workspace)
+    _run(ws, "scale.away_week", answers_file)
+    _run(ws, "scale.delegation_plan", answers_file)
 
 
 def main():

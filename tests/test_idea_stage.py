@@ -1,9 +1,22 @@
 from typer.testing import CliRunner
 
+from founder_pipeline import engine
 from founder_pipeline.cli import app
-from founder_pipeline.stages.idea import gate_interview, gate_prototype, gate_test
 
 runner = CliRunner()
+
+
+def gate_interview(ws):
+    return engine.step_gate(ws, "idea.interview")
+
+
+def gate_prototype(ws):
+    return engine.step_gate(ws, "idea.prototype")
+
+
+def gate_test(ws):
+    log = engine.step_gate(ws, "idea.log")
+    return log if not log.passed else engine.step_gate(ws, "idea.verdict")
 
 
 def _init(tmp_path):

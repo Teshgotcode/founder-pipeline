@@ -3,10 +3,18 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
+from founder_pipeline import engine
 from founder_pipeline.cli import app
-from founder_pipeline.stages.scale import gate_decisions, gate_delegation
 
 runner = CliRunner()
+
+
+def gate_decisions(ws):
+    return engine.step_gate(ws, "scale.map")
+
+
+def gate_delegation(ws):
+    return engine.step_gate(ws, "scale.delegation_plan")
 
 FIXTURES = Path(__file__).parent / "fixtures"
 ANSWERS = FIXTURES / "answers.yaml"

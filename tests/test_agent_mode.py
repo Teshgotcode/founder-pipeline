@@ -9,9 +9,6 @@ from founder_pipeline.mock_fixtures import FIXTURES
 
 runner = CliRunner()
 
-# The fixture key for the weekly-metrics step differs from the step name.
-FIXTURE_KEY = {"launch.weekly_metrics": "launch.metrics"}
-
 EXPECTED_SEQUENCE = [
     "pre-idea",
     "idea.interview",
@@ -27,7 +24,7 @@ EXPECTED_SEQUENCE = [
     "launch.cadence",
     "launch.spec_template",
     "launch.bug_triage",
-    "launch.weekly_metrics",
+    "launch.metrics",
     "challenge",
     "advance",
     "scale.map",
@@ -95,7 +92,7 @@ def _do_step(ws, step):
     else:
         res = runner.invoke(app, ["prompt", step, "--workspace", str(ws)])
         assert res.exit_code == 0, res.output
-        fixture = FIXTURES[FIXTURE_KEY.get(step, step)]
+        fixture = FIXTURES[step]
         res = _submit(ws, step, fixture)
     assert res.exit_code == 0, res.output
 

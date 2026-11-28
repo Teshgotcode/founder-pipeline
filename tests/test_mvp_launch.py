@@ -2,11 +2,25 @@ import json
 
 from typer.testing import CliRunner
 
+from founder_pipeline import engine
 from founder_pipeline.cli import app
-from founder_pipeline.stages.launch import gate_ops
-from founder_pipeline.stages.mvp import gate_scope
 
 runner = CliRunner()
+
+
+def gate_scope(ws):
+    return engine.step_gate(ws, "mvp.scope")
+
+
+LAUNCH_OPS = ("launch.cadence", "launch.spec_template", "launch.bug_triage", "launch.metrics")
+
+
+def gate_ops(ws):
+    for step_id in LAUNCH_OPS:
+        r = engine.step_gate(ws, step_id)
+        if not r.passed:
+            return r
+    return engine.step_gate(ws, "launch.cadence")
 
 ANSWERS = "- I am the founder and I have this problem.\n"
 CHALLENGE_ANSWERS = "- They will not pay.\n- Existing tools already solve it.\n"
