@@ -212,6 +212,34 @@ def _pipeline_steps() -> list[dict]:
     return steps
 
 
+# LLM-path command hints in gate messages, mapped to their agent-mode commands.
+_AGENT_HINTS = {
+    "founder idea interview": "founder prompt idea.interview, then `founder submit idea.interview <file>`",
+    "founder idea prototype": "founder prompt idea.prototype, then `founder submit idea.prototype <file>`",
+    "founder idea test": "founder prompt idea.test_guide, then `founder submit idea.test_guide <file>`",
+    "founder mvp scope": "founder prompt mvp.scope, then `founder submit mvp.scope <file>`",
+    "founder launch ops": "founder prompt launch.cadence (and the other three launch steps), "
+    "then `founder submit <step> <file>`",
+    "founder scale map": "founder prompt scale.map, then `founder submit scale.map <file>`",
+    "founder scale away-test": "founder prompt scale.away_week, then `founder submit scale.away_week <file>`",
+}
+
+
+def _agent_hint(msg: str, stage: str) -> str:
+    hints = dict(_AGENT_HINTS)
+    if stage == "pre-idea":
+        hints[f"founder challenge {stage}"] = (
+            "founder prompt pre-idea, then `founder submit pre-idea <file>`"
+        )
+    else:
+        hints[f"founder challenge {stage}"] = (
+            "founder prompt challenge, then `founder submit challenge <file>`"
+        )
+    for old, new in hints.items():
+        msg = msg.replace(old, new)
+    return msg
+
+
 def _info(ws: Path, s: dict) -> dict:
     why = s["why"]
     why = why(ws) if callable(why) else why
@@ -236,7 +264,7 @@ def _info(ws: Path, s: dict) -> dict:
         "prompt_path": str(PROMPTS / s["prompt_file"]) if s.get("prompt_file") else None,
         "artifact_paths": [str(p.relative_to(ws)) for p in s["artifacts"](ws)],
         "gate_status": gate_status,
-        "why": why,
+        "why": _agent_hint(why, s["stage"]),
     }
 
 
@@ -267,27 +295,41 @@ def _prompt_challenge(ws: Path) -> str:
     stage = load_state(ws)["current_stage"]
     if stage == "done":
         raise ValueError("pipeline is complete; nothing left to challenge")
-    return _p("challenge.md") + "\n\nStage artifacts:\n" + collect_artifacts(ws, stage)
+    return (
+        _p("challenge.md")
+        + "\n\nStage artifacts:\n"
+        + collect_artifacts(ws, stage)
+        + CHALLENGE_AGENT_FORMAT
+    )
 
 
 def _launch_context(ws: Path) -> str:
     scope = _f(ws, "mvp", "scope.md")
     if not scope.exists():
-        raise ValueError("02-mvp/scope.md missing — run `founder mvp scope` first")
-    return "\nThe MVP scope, for context:\n" + scope.read_text()
+        raise ValueError(
+            "02-mvp/scope.md missing — run `founder prompt mvp.scope`, "
+            "then `founder submit mvp.scope <file>`"
+        )
+    return (
+        "\nThe MVP scope, for context:\n" + scope.read_text()
+    )
 
 
 def _decisions_context(ws: Path) -> str:
     d = _f(ws, "scale", "decisions.md")
     if not d.exists():
-        raise ValueError("04-scale/decisions.md missing — run `founder scale map` first")
+        raise ValueError(
+            "04-scale/decisions.md missing — run `founder prompt scale.map`, "
+            "then `founder submit scale.map <file>`"
+        )
     return d.read_text()
 
 
 PROMPT_STEPS = {
     "pre-idea": lambda ws: _p("challenge.md")
     + "\n\nNo artifacts yet. Ask the founder to describe the startup idea in a few "
-    "sentences, then argue against building it at all.",
+    "sentences, then argue against building it at all."
+    + CHALLENGE_AGENT_FORMAT,
     "challenge": _prompt_challenge,
     "idea.interview": lambda ws: _p("idea_interview.md"),
     "idea.prototype": lambda ws: _p("idea_prototype.md"),
@@ -331,6 +373,18 @@ def _current_stage(ws: Path) -> str:
     if stage == "done":
         raise ValueError("pipeline is complete; nothing left to submit")
     return stage
+
+
+CHALLENGE_AGENT_FORMAT = (
+    "\n\n## Agent output format\n\n"
+    "One heading per counterargument. After each counterargument's body, record\n"
+    "the founder's response verbatim:\n\n"
+    "### Counterargument 1\n"
+    "<argument, kill criteria, evidence that would change your mind>\n\n"
+    "**Response:** <the founder's own words>\n\n"
+    "Ask the founder for a response to every counterargument and record it\n"
+    "verbatim; never write the founder's response yourself.\n"
+)
 
 
 def _sub_challenge(ws: Path, text: str, stage: str):

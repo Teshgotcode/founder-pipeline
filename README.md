@@ -133,11 +133,43 @@ Non-interactive (CI, coding agents): every LLM step takes
 `founder status` shows the stage table plus the current stage's gate results;
 `founder gate [stage]` shows them on demand.
 
+## Use as an agent skill
+
+The pipeline runs without any LLM keys when an agent (Claude Code, Hermes, or
+any agent that reads `SKILL.md`) is the LLM: the agent conducts the interview
+and the challenge in chat with you, writes the artifacts, and the CLI only
+validates gates and tracks state. A new session resumes from `state.json`.
+
+**Claude Code plugin:**
+
+```
+/plugin marketplace add Teshgotcode/founder-pipeline
+/plugin install founder-pipeline@founder-pipeline
+```
+
+**Hermes or manual install** (symlinks `skills/founder-pipeline` into the agent
+skill dirs that exist, never overwriting a non-symlink):
+
+```bash
+scripts/install-skill.sh
+```
+
+**How the loop works:** `founder next --json` names the single next action,
+`founder prompt <step>` prints that step's prompt with the workspace's
+artifacts injected, the agent conducts the step in chat (one question at a
+time, never inventing your answers or user-test results), writes the artifact,
+and `founder submit <step> <file>` saves it to the canonical path and runs the
+gate. On a gate fail the file is still saved; fix it with the agent and
+resubmit. Any new session starts with `founder status` and `founder next`.
+
 ## Command reference
 
 | Command | What it does | Artifact |
 | --- | --- | --- |
 | `founder init <dir> --name X` | Create a workspace | `founder.yaml`, `state.json`, stage folders |
+| `founder next [--json]` | The single next action, from state plus disk | output only |
+| `founder prompt <step>` (`--list`) | Print an agent-mode step's prompt with context injected | output only |
+| `founder submit <step> <file\|->` | Save an agent-written artifact, run its gate, record it | the step's canonical artifact |
 | `founder challenge pre-idea --idea "..."` | Argues against building a startup at all | `00-challenge.md` |
 | `founder idea interview` | Interview until the problem is concrete | `01-idea/problem.md` |
 | `founder idea prototype [--run-agent "<cmd>"]` | Cut the idea to one core feature | `01-idea/prototype-spec.md`, `01-idea/PROTOTYPE_TASK.md` |

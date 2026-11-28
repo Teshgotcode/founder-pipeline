@@ -1,0 +1,9 @@
+{
+  "name": "founder-pipeline",
+  "description": "The Founder's Playbook as an agent skill and CLI pipeline: four stages, artifact gates, and a challenge that argues against the founder before every advance.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Teshgotcode"
+  },
+  "skills": "./skills"
+}

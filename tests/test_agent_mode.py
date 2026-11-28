@@ -201,3 +201,25 @@ def test_next_advance_step_names_failing_gate(tmp_path):
     assert info["step"] == "advance"
     assert info["gate_status"] == "fail"
     assert "verdict is no" in info["why"]
+
+
+def test_prompt_challenge_includes_founder_response_slot(tmp_path):
+    ws = _init(tmp_path)
+    for step in ("pre-idea", "challenge"):
+        res = runner.invoke(app, ["prompt", step, "--workspace", str(ws)])
+        assert res.exit_code == 0, res.output
+        assert "**Response:** <the founder's own words>" in res.output
+        assert "never write the founder's response yourself" in res.output
+
+
+def test_next_gate_hints_are_agent_mode(tmp_path):
+    ws = _init(tmp_path)
+    info = _next(ws)
+    assert info["step"] == "pre-idea"
+    assert "founder challenge" not in info["why"]
+    assert "founder prompt pre-idea" in info["why"]
+    _submit(ws, "pre-idea", _challenge_text())
+    info = _next(ws)
+    assert info["step"] == "idea.interview"
+    assert "founder challenge" not in info["why"]
+    assert "founder prompt idea.interview" in info["why"]

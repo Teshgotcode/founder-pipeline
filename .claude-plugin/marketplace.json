@@ -1,0 +1,14 @@
+{
+  "name": "founder-pipeline",
+  "owner": {
+    "name": "Teshgotcode"
+  },
+  "plugins": [
+    {
+      "name": "founder-pipeline",
+      "source": "./",
+      "description": "The Founder's Playbook as an agent skill and CLI pipeline.",
+      "version": "0.1.0"
+    }
+  ]
+}
