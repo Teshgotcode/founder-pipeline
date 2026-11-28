@@ -12,9 +12,14 @@ runner = CliRunner()
 EXPECTED_SEQUENCE = [
     "pre-idea",
     "idea.interview",
-    "idea.prototype",
-    "idea.test_guide",
+    "idea.competitors",
+    "idea.market",
+    "idea.discovery",
     "idea.log",
+    "idea.synthesis",
+    "idea.assumptions",
+    "idea.prototype",
+    "idea.test",
     "idea.verdict",
     "challenge",
     "advance",
@@ -66,11 +71,22 @@ def _challenge_text():
     )
 
 
+def _log_interviews(ws, n=5):
+    for i in range(n):
+        res = runner.invoke(
+            app, ["idea", "log", "--who", f"interview {i}", "--persona", "solo founder",
+                  "--has-problem", "y", "--last-time", "last Tuesday",
+                  "--workaround", "spreadsheet", "--pain", "4", "--workspace", str(ws)]
+        )
+        assert res.exit_code == 0, res.output
+
+
 def _log_testers(ws, n=5):
     for i in range(n):
         res = runner.invoke(
-            app, ["idea", "log", "--who", f"tester {i}", "--has-problem", "y",
-                  "--would-use", "y", "--workspace", str(ws)]
+            app, ["idea", "test", "--who", f"tester {i}", "--in-target-profile", "y",
+                  "--completed-core-task", "y", "--would-use", "y",
+                  "--quote", "when can I use this?", "--workspace", str(ws)]
         )
         assert res.exit_code == 0, res.output
 
@@ -80,11 +96,15 @@ def _do_step(ws, step):
     if step in ("complete",):
         return
     if step == "idea.log":
+        _log_interviews(ws)
+        return
+    if step == "idea.test":
         _log_testers(ws)
         return
     if step == "idea.verdict":
-        res = runner.invoke(app, ["idea", "verdict", "yes", "--reason", "testers want it",
-                                  "--workspace", str(ws)])
+        res = runner.invoke(app, ["idea", "verdict", "--problem-real", "yes",
+                                  "--solution-fits", "yes", "--enough-signal", "yes",
+                                  "--evidence", "5 of 5 confirmed", "--workspace", str(ws)])
     elif step == "advance":
         res = runner.invoke(app, ["advance", "--workspace", str(ws)])
     elif step in ("challenge", "pre-idea"):
@@ -183,17 +203,26 @@ def test_next_advance_step_names_failing_gate(tmp_path):
     ws = _init(tmp_path)
     _submit(ws, "pre-idea", _challenge_text())
     _submit(ws, "idea.interview", FIXTURES["idea.interview"])
+    _submit(ws, "idea.competitors", FIXTURES["idea.competitors"])
+    _submit(ws, "idea.market", FIXTURES["idea.market"])
+    _submit(ws, "idea.discovery", FIXTURES["idea.discovery"])
+    _log_interviews(ws)
+    _submit(ws, "idea.synthesis", FIXTURES["idea.synthesis"])
+    _submit(ws, "idea.assumptions", FIXTURES["idea.assumptions"])
     _submit(ws, "idea.prototype", FIXTURES["idea.prototype"])
-    _submit(ws, "idea.test_guide", FIXTURES["idea.test_guide"])
     _log_testers(ws)
-    res = runner.invoke(app, ["idea", "verdict", "yes", "--reason", "ok", "--workspace", str(ws)])
+    res = runner.invoke(app, ["idea", "verdict", "--problem-real", "yes", "--solution-fits", "yes",
+                              "--enough-signal", "yes", "--evidence", "ok", "--workspace", str(ws)])
     assert res.exit_code == 0, res.output
     _submit(ws, "challenge", _challenge_text())
     info = _next(ws)
     assert info["step"] == "advance"
     assert info["gate_status"] == "pass"
     # A failing gate is named with its fix: break the verdict, expect the reason.
-    (ws / "01-idea" / "verdict.md").write_text("# Verdict\n\n**Verdict:** no\n\n**Reason:** nah\n")
+    (ws / "01-idea" / "verdict.md").write_text(
+        "# Verdict\n\n**Problem real:** yes\n**Solution fits:** yes\n"
+        "**Enough signal:** yes\n**Evidence:** ok\n**Verdict:** no\n"
+    )
     info = _next(ws)
     assert info["step"] == "advance"
     assert info["gate_status"] == "fail"

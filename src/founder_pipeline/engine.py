@@ -31,7 +31,15 @@ PROMPTS = Path(__file__).parent / "prompts"
 
 VALID_STAGES = ("pre-idea", *STAGES)
 
-LOG_TEMPLATE = "# Feedback log\n\nOne entry per person you put the prototype in front of.\n\n"
+INTERVIEW_LOG_TEMPLATE = (
+    "# Interview log\n\nOne entry per problem interview. `founder idea log` appends here.\n\n"
+)
+
+PROTOTYPE_TESTS_TEMPLATE = (
+    "# Prototype tests\n\n"
+    "One entry per person you put the prototype in front of. A prototype is a prop; "
+    "the conversations are the evidence.\n\n"
+)
 
 FOOTER = (
     "\n\n## Required output format\n\n"
@@ -98,208 +106,300 @@ def _require(ws: Path, rel: str, message: str) -> str:
 # ---------------------------------------------------------------- gate checks
 
 
+def _check_file_exists(ws, c, step):
+    if _read(ws, c["artifact"]) is None:
+        return GateResult(step["id"], False, _fmt(c.get("fail_msg", "{artifact} missing"), artifact=c["artifact"]))
+    return GateResult(step["id"], True, "exists")
+
+
+def _check_min_chars(ws, c, step):
+    text = _read(ws, c["artifact"])
+    if text is None:
+        return _missing(ws, c, step["id"])
+    if len(text) < c["n"]:
+        return GateResult(
+            step["id"], False,
+            _fmt(c.get("fail_msg", "{artifact} is shorter than {n} characters"),
+                 artifact=Path(c["artifact"]).name, n=c["n"]),
+        )
+    return GateResult(step["id"], True, f"at least {c['n']} characters")
+
+
+def _check_sections_present(ws, c, step):
+    text = _read(ws, c["artifact"])
+    if text is None:
+        return _missing(ws, c, step["id"])
+    for title in c["sections"]:
+        body = section(text, title)
+        if body is None:
+            return GateResult(step["id"], False, _fmt(c.get("fail_msg", "missing section '## {section}'"), section=title))
+        if (
+            len(body) < c.get("min_chars", 1)
+            or body.lower().strip(". ").rstrip() in {"tbd", "todo", "placeholder", "n/a", "..."}
+            or re.fullmatch(r"<[^>]*>", body)
+        ):
+            return GateResult(
+                step["id"], False,
+                _fmt(c.get("fail_msg", "section '## {section}' is a placeholder or too short"), section=title),
+            )
+    return GateResult(step["id"], True, "all sections present and concrete")
+
+
+def _check_bullets(ws, c, step):
+    body = section(_read(ws, c["artifact"]) or "", c["section"])
+    found = bullets(body) if body else []
+    n = c["n"]
+    if c["check"] == "bullets_min" and len(found) < n:
+        return GateResult(
+            step["id"], False,
+            _fmt(c.get("fail_msg", "'## {section}' needs at least {n} bullet(s)"), section=c["section"], n=n),
+        )
+    if c["check"] == "bullets_exact" and len(found) != n:
+        return GateResult(
+            step["id"], False,
+            _fmt(c.get("fail_msg", "'## {section}' must have exactly {n} bullet(s), found {count}"),
+                 section=c["section"], n=n, count=len(found)),
+        )
+    return GateResult(step["id"], True, f"{len(found)} bullet(s) in '## {c['section']}'")
+
+
+def _check_bullet_pattern(ws, c, step):
+    body = section(_read(ws, c["artifact"]) or "", c["section"])
+    for b in (bullets(body) if body else []):
+        if not re.search(c["pattern"], b):
+            return GateResult(
+                step["id"], False,
+                _fmt(c.get("fail_msg", "'## {section}' bullet does not match {pattern}"),
+                     section=c["section"], pattern=c["pattern"], bullet=b[:60]),
+            )
+    return GateResult(step["id"], True, "every bullet matches")
+
+
+def _check_table_rows_min(ws, c, step):
+    rows = table_rows(_read(ws, c["artifact"]) or "")
+    if len(rows) < c["n"]:
+        return GateResult(step["id"], False, _fmt(c.get("fail_msg", "table has fewer than {n} rows"), n=c["n"], row=""))
+    return GateResult(step["id"], True, f"{len(rows)} rows")
+
+
+def _check_table_rows_exact(ws, c, step):
+    rows = table_rows(_read(ws, c["artifact"]) or "")
+    if len(rows) != c["n"]:
+        return GateResult(
+            step["id"], False,
+            _fmt(c.get("fail_msg", "table must have exactly {n} rows, found {count}"), n=c["n"], count=len(rows), row=""),
+        )
+    return GateResult(step["id"], True, f"exactly {len(rows)} rows")
+
+
+def _check_table_columns(ws, c, step):
+    rows = table_rows(_read(ws, c["artifact"]) or "")
+    for r in rows:
+        if len(r) < c["n"]:
+            return GateResult(
+                step["id"], False, _fmt(c.get("fail_msg", "row needs at least {n} columns"), n=c["n"], row="|".join(r))
+            )
+    return GateResult(step["id"], True, f"every row has {c['n']} columns")
+
+
+def _check_column_values(ws, c, step):
+    rows = table_rows(_read(ws, c["artifact"]) or "")
+    col = c["column"]
+    for r in rows:
+        if len(r) <= abs(col) - (1 if col < 0 else 0):
+            return GateResult(step["id"], False, _fmt(c.get("fail_msg", "malformed row: {row}"), row="|".join(r)))
+        v = r[col]
+        if c.get("nonempty") and not v.strip():
+            return GateResult(
+                step["id"], False, _fmt(c.get("fail_msg", "column {column} must not be empty"), column=col, row="|".join(r), value=v)
+            )
+        if c.get("values") and norm_cell(v) not in c["values"]:
+            return GateResult(
+                step["id"], False,
+                _fmt(c.get("fail_msg", "column {column} must be one of {values}, got: {value}"),
+                     column=col, values=" or ".join(c["values"]), value=v),
+            )
+    return GateResult(step["id"], True, "column values valid")
+
+
+def _check_checklist_min(ws, c, step):
+    text = _read(ws, c["artifact"])
+    if text is None:
+        return _missing(ws, c, step["id"])
+    items = checkbox_items(text)
+    if len(items) < c["n"]:
+        return GateResult(
+            step["id"], False,
+            _fmt(c.get("fail_msg", "{artifact} needs at least {n} checklist items"),
+                 artifact=Path(c["artifact"]).name, n=c["n"]),
+        )
+    return GateResult(step["id"], True, f"{len(items)} checklist items")
+
+
+def _check_log_count(ws, c, step):
+    text = _read(ws, c["artifact"])
+    if text is None:
+        return GateResult(step["id"], False, c.get("fail_missing", f"{c['artifact']} missing — run `founder idea log`"))
+    count = sum(1 for line in text.splitlines() if line.strip() == c["line"])
+    n = load_config(ws).get(c["config"], c["n"]) if c.get("config") else c["n"]
+    if count < n:
+        return GateResult(
+            step["id"], False,
+            _fmt(c.get("fail_msg", "only {count} of {n} matching entries in {artifact}"),
+                 count=count, n=n, artifact=c["artifact"]),
+        )
+    return GateResult(step["id"], True, f"{count} matching entries")
+
+
+def _check_ratio_min(ws, c, step):
+    text = _read(ws, c["artifact"])
+    if text is None:
+        return _missing(ws, c, step["id"])
+    entries = [m.group(1).strip() for m in re.finditer(rf"^- {re.escape(c['field'])}:(.*)$", text, re.M)]
+    hits = [e for e in entries if e.lower() == c["value"].lower()]
+    ratio = len(hits) / len(entries) if entries else 0.0
+    if ratio < c["min"]:
+        return GateResult(
+            step["id"], False,
+            _fmt(c.get("fail_msg", "{field}: only {hits}/{total} are '{value}' (need at least {min})"),
+                 field=c["field"], hits=len(hits), total=len(entries), value=c["value"], min=c["min"]),
+        )
+    return GateResult(step["id"], True, f"{len(hits)}/{len(entries)} are '{c['value']}'")
+
+
+def _check_verdict_is(ws, c, step):
+    text = _read(ws, c["artifact"])
+    if text is None:
+        return GateResult(step["id"], False, c.get("fail_missing", f"{c['artifact']} missing"))
+    label = c.get("label", "Verdict")
+    m = re.search(rf"\*\*{re.escape(label)}:\*\*\s*(\w+)", text)
+    if not m:
+        return GateResult(step["id"], False, c.get("fail_missing", f"{c['artifact']} has no '**{label}:**' line"))
+    if c.get("value") and m.group(1).lower() != c["value"]:
+        return GateResult(
+            step["id"], False,
+            _fmt(c.get("fail_msg", "verdict is {found}, expected {value}"), found=m.group(1), value=c["value"]),
+        )
+    return GateResult(step["id"], True, f"{label} is {m.group(1)}")
+
+
+def _check_text_matches(ws, c, step):
+    text = _read(ws, c["artifact"])
+    if text is None:
+        return _missing(ws, c, step["id"])
+    if not re.search(c["pattern"], text, re.I):
+        return GateResult(
+            step["id"], False,
+            _fmt(c.get("fail_msg", "{artifact} does not match {pattern}"),
+                 artifact=Path(c["artifact"]).name, pattern=c["pattern"]),
+        )
+    return GateResult(step["id"], True, "contains the required text")
+
+
+def _check_text_not_matches(ws, c, step):
+    text = _read(ws, c["artifact"])
+    if text is None:
+        return _missing(ws, c, step["id"])
+    m = re.search(c["pattern"], text, re.I)
+    if m:
+        return GateResult(
+            step["id"], False,
+            _fmt(c.get("fail_msg", "{artifact} must not match {pattern}"),
+                 artifact=Path(c["artifact"]).name, pattern=c["pattern"], match=m.group(0)),
+        )
+    return GateResult(step["id"], True, "no banned phrasing found")
+
+
+def _check_section_matches(ws, c, step):
+    text = _read(ws, c["artifact"])
+    if text is None:
+        return _missing(ws, c, step["id"])
+    body = section(text, c["section"])
+    if body is None:
+        return GateResult(step["id"], False, _fmt("missing section '## {section}'", section=c["section"]))
+    if not re.search(c["pattern"], body):
+        return GateResult(
+            step["id"], False,
+            _fmt(c.get("fail_msg", "'## {section}' does not match {pattern}"), section=c["section"], pattern=c["pattern"]),
+        )
+    return GateResult(step["id"], True, f"'## {c['section']}' matches")
+
+
+def _check_rows_covered(ws, c, step):
+    src = _read(ws, c["from"])
+    rows = table_rows(src) if src is not None else []
+    where = c["where"]
+    mc, fc = c["match_column"], c["filled_column"]
+    target_rows = [
+        r for r in rows
+        if len(r) > abs(where["column"]) - (1 if where["column"] < 0 else 0)
+        and norm_cell(r[where["column"]]) == where["equals"]
+    ]
+    plan = _read(ws, c["artifact"])
+    prows = table_rows(plan) if plan is not None else []
+    pmap = {
+        norm_cell(r[mc]): (r[fc] if len(r) > fc else "")
+        for r in prows if r and len(r) > mc
+    }
+    for r in target_rows:
+        key = norm_cell(r[mc]) if len(r) > mc else ""
+        owner = pmap.get(key)
+        if owner is None:
+            return GateResult(step["id"], False, _fmt(c.get("fail_missing", "row not covered: {row}"), row=r[mc]))
+        if not owner.strip() or is_placeholder(owner):
+            return GateResult(step["id"], False, _fmt(c.get("fail_empty", "row has no owner or rule: {row}"), row=r[mc]))
+    return GateResult(step["id"], True, f"every covered row ({len(target_rows)}) has an owner or rule")
+
+
+def _check_synthesis_current(ws, c, step):
+    # one synthesis file per `every` confirmed interviews, and at least one
+    log = _read(ws, c["artifact"])
+    logged = sum(1 for line in log.splitlines() if line.strip() == c["log_line"]) if log else 0
+    found = len(list(ws.glob(c["glob"])))
+    need = max(1, logged // c["every"])
+    if found < need:
+        msg = f"{logged} logged interviews need {need} synthesis file(s), found {found}"
+        if c.get("hint"):
+            msg += f" — run `{c['hint']}`"
+        return GateResult(step["id"], False, msg)
+    return GateResult(step["id"], True, f"{found} synthesis file(s) cover {logged} interviews")
+
+
+def _check_challenge(ws, c, step):
+    return check_challenge(ws, step["stage"])
+
+
+# Check name -> function. Each takes (ws, check dict, step dict).
+GATE_CHECKS = {
+    "file_exists": _check_file_exists,
+    "min_chars": _check_min_chars,
+    "sections_present": _check_sections_present,
+    "bullets_min": _check_bullets,
+    "bullets_exact": _check_bullets,
+    "bullet_pattern": _check_bullet_pattern,
+    "table_rows_min": _check_table_rows_min,
+    "table_rows_exact": _check_table_rows_exact,
+    "table_columns": _check_table_columns,
+    "column_values": _check_column_values,
+    "checklist_min": _check_checklist_min,
+    "log_count": _check_log_count,
+    "ratio_min": _check_ratio_min,
+    "verdict_is": _check_verdict_is,
+    "text_matches": _check_text_matches,
+    "text_not_matches": _check_text_not_matches,
+    "section_matches": _check_section_matches,
+    "rows_covered": _check_rows_covered,
+    "synthesis_current": _check_synthesis_current,
+    "challenge": _check_challenge,
+}
+
+
 def evaluate_check(ws: Path, c: dict, step: dict) -> GateResult:
-    """One declarative gate check, by `check` type."""
-    name = step["id"]
-    kind = c["check"]
-    text = _read(ws, c["artifact"]) if "artifact" in c else None
-
-    if kind == "file_exists":
-        if text is None:
-            return GateResult(name, False, _fmt(c.get("fail_msg", "{artifact} missing"), artifact=c["artifact"]))
-        return GateResult(name, True, "exists")
-
-    if kind == "min_chars":
-        if text is None:
-            return _missing(ws, c, name)
-        if len(text) < c["n"]:
-            return GateResult(
-                name, False,
-                _fmt(c.get("fail_msg", "{artifact} is shorter than {n} characters"),
-                     artifact=Path(c["artifact"]).name, n=c["n"]),
-            )
-        return GateResult(name, True, f"at least {c['n']} characters")
-
-    if kind == "sections_present":
-        if text is None:
-            return _missing(ws, c, name)
-        for title in c["sections"]:
-            body = section(text, title)
-            if body is None:
-                return GateResult(name, False, _fmt(c.get("fail_msg", "missing section '## {section}'"), section=title))
-            if (
-                len(body) < c.get("min_chars", 1)
-                or body.lower().strip(". ").rstrip() in {"tbd", "todo", "placeholder", "n/a", "..."}
-                or re.fullmatch(r"<[^>]*>", body)
-            ):
-                return GateResult(
-                    name, False,
-                    _fmt(c.get("fail_msg", "section '## {section}' is a placeholder or too short"), section=title),
-                )
-        return GateResult(name, True, "all sections present and concrete")
-
-    if kind in ("bullets_min", "bullets_exact"):
-        body = section(text, c["section"]) if text is not None else None
-        found = bullets(body) if body else []
-        n = c["n"]
-        if kind == "bullets_min" and len(found) < n:
-            return GateResult(
-                name, False,
-                _fmt(c.get("fail_msg", "'## {section}' needs at least {n} bullet(s)"), section=c["section"], n=n),
-            )
-        if kind == "bullets_exact" and len(found) != n:
-            return GateResult(
-                name, False,
-                _fmt(c.get("fail_msg", "'## {section}' must have exactly {n} bullet(s), found {count}"),
-                     section=c["section"], n=n, count=len(found)),
-            )
-        return GateResult(name, True, f"{len(found)} bullet(s) in '## {c['section']}'")
-
-    if kind == "bullet_pattern":
-        body = section(text, c["section"]) if text is not None else None
-        for b in (bullets(body) if body else []):
-            if not re.search(c["pattern"], b):
-                return GateResult(
-                    name, False,
-                    _fmt(c.get("fail_msg", "'## {section}' bullet does not match {pattern}"),
-                         section=c["section"], pattern=c["pattern"], bullet=b[:60]),
-                )
-        return GateResult(name, True, "every bullet matches")
-
-    if kind == "table_rows_min":
-        rows = table_rows(text) if text is not None else []
-        if len(rows) < c["n"]:
-            return GateResult(name, False, _fmt(c.get("fail_msg", "table has fewer than {n} rows"), n=c["n"], row=""))
-        return GateResult(name, True, f"{len(rows)} rows")
-
-    if kind == "table_columns":
-        rows = table_rows(text) if text is not None else []
-        for r in rows:
-            if len(r) < c["n"]:
-                return GateResult(
-                    name, False, _fmt(c.get("fail_msg", "row needs at least {n} columns"), n=c["n"], row="|".join(r))
-                )
-        return GateResult(name, True, f"every row has {c['n']} columns")
-
-    if kind == "column_values":
-        rows = table_rows(text) if text is not None else []
-        col = c["column"]
-        for r in rows:
-            if len(r) <= abs(col) - (1 if col < 0 else 0):
-                return GateResult(
-                    name, False, _fmt(c.get("fail_msg", "malformed row: {row}"), row="|".join(r))
-                )
-            v = r[col]
-            if c.get("nonempty") and not v.strip():
-                return GateResult(
-                    name, False, _fmt(c.get("fail_msg", "column {column} must not be empty"), column=col, row="|".join(r), value=v)
-                )
-            if c.get("values") and norm_cell(v) not in c["values"]:
-                return GateResult(
-                    name, False,
-                    _fmt(c.get("fail_msg", "column {column} must be one of {values}, got: {value}"),
-                         column=col, values=" or ".join(c["values"]), value=v),
-                )
-        return GateResult(name, True, "column values valid")
-
-    if kind == "checklist_min":
-        if text is None:
-            return _missing(ws, c, name)
-        items = checkbox_items(text)
-        if len(items) < c["n"]:
-            return GateResult(
-                name, False,
-                _fmt(c.get("fail_msg", "{artifact} needs at least {n} checklist items"),
-                     artifact=Path(c["artifact"]).name, n=c["n"]),
-            )
-        return GateResult(name, True, f"{len(items)} checklist items")
-
-    if kind == "log_count":
-        if text is None:
-            return GateResult(name, False, f"{c['artifact']} missing — run `founder idea log`")
-        count = sum(1 for line in text.splitlines() if line.strip() == c["line"])
-        n = load_config(ws).get(c["config"], c["n"]) if c.get("config") else c["n"]
-        if count < n:
-            return GateResult(
-                name, False,
-                _fmt(c.get("fail_msg", "only {count} of {n} matching entries in {artifact}"),
-                     count=count, n=n, artifact=c["artifact"]),
-            )
-        return GateResult(name, True, f"{count} matching entries")
-
-    if kind == "ratio_min":
-        if text is None:
-            return _missing(ws, c, name)
-        entries = [m.group(1).strip() for m in re.finditer(rf"^- {re.escape(c['field'])}:(.*)$", text, re.M)]
-        hits = [e for e in entries if e.lower() == c["value"].lower()]
-        ratio = len(hits) / len(entries) if entries else 0.0
-        if ratio < c["min"]:
-            return GateResult(
-                name, False,
-                _fmt(c.get("fail_msg", "{field}: only {hits}/{total} are '{value}' (need at least {min})"),
-                     field=c["field"], hits=len(hits), total=len(entries), value=c["value"], min=c["min"]),
-            )
-        return GateResult(name, True, f"{len(hits)}/{len(entries)} are '{c['value']}'")
-
-    if kind == "verdict_is":
-        if text is None:
-            return GateResult(name, False, f"{c['artifact']} missing — run `founder idea verdict yes|no --reason`")
-        m = re.search(r"\*\*Verdict:\*\*\s*(\w+)", text)
-        if not m:
-            return GateResult(name, False, c.get("fail_missing", f"{c['artifact']} has no '**Verdict:**' line"))
-        if c.get("value") and m.group(1).lower() != c["value"]:
-            return GateResult(
-                name, False,
-                _fmt(c.get("fail_msg", "verdict is {found}, expected {value}"), found=m.group(1), value=c["value"]),
-            )
-        return GateResult(name, True, f"verdict is {m.group(1)}")
-
-    if kind == "text_matches":
-        if text is None:
-            return _missing(ws, c, name)
-        if not re.search(c["pattern"], text, re.I):
-            return GateResult(
-                name, False,
-                _fmt(c.get("fail_msg", "{artifact} does not match {pattern}"),
-                     artifact=Path(c["artifact"]).name, pattern=c["pattern"]),
-            )
-        return GateResult(name, True, "contains the required text")
-
-    if kind == "rows_covered":
-        src = _read(ws, c["from"])
-        rows = table_rows(src) if src is not None else []
-        where = c["where"]
-        mc, fc = c["match_column"], c["filled_column"]
-        target_rows = [
-            r for r in rows
-            if len(r) > abs(where["column"]) - (1 if where["column"] < 0 else 0)
-            and norm_cell(r[where["column"]]) == where["equals"]
-        ]
-        plan = _read(ws, c["artifact"])
-        prows = table_rows(plan) if plan is not None else []
-        pmap = {
-            norm_cell(r[mc]): (r[fc] if len(r) > fc else "")
-            for r in prows if r and len(r) > mc
-        }
-        for r in target_rows:
-            key = norm_cell(r[mc]) if len(r) > mc else ""
-            owner = pmap.get(key)
-            if owner is None:
-                return GateResult(
-                    name, False,
-                    _fmt(c.get("fail_missing", "row not covered: {row}"), row=r[mc]),
-                )
-            if not owner.strip() or is_placeholder(owner):
-                return GateResult(
-                    name, False,
-                    _fmt(c.get("fail_empty", "row has no owner or rule: {row}"), row=r[mc]),
-                )
-        return GateResult(name, True, f"every covered row ({len(target_rows)}) has an owner or rule")
-
-    if kind == "challenge":
-        return check_challenge(ws, step["stage"])
-
-    raise ValueError(f"unknown gate check {kind!r}")
+    """One declarative gate check, dispatched by `check` type."""
+    fn = GATE_CHECKS.get(c["check"])
+    if fn is None:
+        raise ValueError(f"unknown gate check {c['check']!r}")
+    return fn(ws, c, step)
 
 
 def step_gate_results(ws: Path, step: dict | str, gate: list | None = None) -> list[GateResult]:
@@ -385,12 +485,9 @@ def write_artifacts(ws: Path, step: dict, text: str) -> list[Path]:
         if step_gate(ws, step["id"]).passed:
             paths.append(_write_rel(ws, step["artifacts"][1], _build_task(text)))
         return paths
-    if w == "guide":
-        path = _write_rel(ws, step["artifacts"][0], text)
-        log_path = ws / step["artifacts"][1]
-        if not log_path.exists():
-            log_path.write_text(LOG_TEMPLATE)
-        return [path, log_path]
+    if w == "synthesis":
+        n = len(list((ws / "01-idea").glob("synthesis-*.md"))) + 1
+        return [_write_rel(ws, f"01-idea/synthesis-{n}.md", text)]
     return [_write_rel(ws, step["artifacts"][0], text)]
 
 
@@ -402,7 +499,7 @@ def _problem_context(ws: Path) -> str:
     if not p.exists():
         raise ValueError("01-idea/problem.md missing — run `founder idea interview` first.")
     parts = [f"## Problem\n{p.read_text().strip()}"]
-    for name in ("prototype-spec.md", "feedback-log.md", "verdict.md"):
+    for name in ("prototype-spec.md", "interview-log.md", "prototype-tests.md", "verdict.md"):
         f = ws / "01-idea" / name
         if f.exists():
             parts.append(f"## Prototype findings: {name}\n{f.read_text().strip()}")
@@ -426,6 +523,8 @@ CONTEXTS = {
     "decisions": lambda ws: "\n\nDecisions table, for context:\n"
     + _require(ws, "04-scale/decisions.md", "04-scale/decisions.md missing — run `founder prompt scale.map`, then `founder submit scale.map <file>`"),
     "away_week": lambda ws: "\n\nThe away week you just wrote:\n" + _require(ws, "04-scale/away-week.md", "04-scale/away-week.md missing"),
+    "interview_log": lambda ws: "\n\nThe interview log so far:\n"
+    + _require(ws, "01-idea/interview-log.md", "01-idea/interview-log.md missing — run `founder idea log` first."),
 }
 
 
@@ -615,7 +714,6 @@ def pipeline_steps() -> list[dict]:
 _AGENT_HINTS = {
     "founder idea interview": "founder prompt idea.interview, then `founder submit idea.interview <file>`",
     "founder idea prototype": "founder prompt idea.prototype, then `founder submit idea.prototype <file>`",
-    "founder idea test": "founder prompt idea.test_guide, then `founder submit idea.test_guide <file>`",
     "founder mvp scope": "founder prompt mvp.scope, then `founder submit mvp.scope <file>`",
     "founder launch ops": "founder prompt launch.cadence (and the other three launch steps), "
     "then `founder submit <step> <file>`",

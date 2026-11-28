@@ -101,11 +101,18 @@ cd my-startup
 founder challenge pre-idea --idea "A tool that turns client API docs into draft integrations"
 
 # IDEA
-founder idea interview      # 01-idea/problem.md
+founder idea interview      # 01-idea/problem.md incl. a testable hypothesis
+founder run idea.competitors   # optional: argue the competitors win
+founder run idea.market        # optional: TAM/SAM/SOM, trends, user language
+founder run idea.discovery  # founder drafts questions, then the audit rewrites them
+founder idea log --who "Priya" --persona "solo founder" --has-problem y \
+  --last-time "..." --workaround "..." --pain 4   # after every 5: founder run idea.synthesis
+founder run idea.assumptions   # exactly 3 riskiest assumptions
 founder idea prototype      # 01-idea/prototype-spec.md + PROTOTYPE_TASK.md
-founder idea test           # 01-idea/interview-guide.md + feedback-log.md
-founder idea log --who "Priya" --has-problem y --would-use y --notes "..."
-founder idea verdict yes --reason "5 of 5 testers confirmed the pain"
+founder idea test --who "Priya" --in-target-profile y --completed-core-task y \
+  --would-use y --quote "..."                     # a prototype is a prop
+founder idea verdict --problem-real yes --solution-fits yes --enough-signal yes \
+  --evidence "5 of 5 interviews confirmed the pain"
 founder challenge           # argues against the idea; you answer
 founder advance             # gate must pass + every counterargument answered
 
@@ -171,11 +178,16 @@ resubmit. Any new session starts with `founder status` and `founder next`.
 | `founder prompt <step>` (`--list`) | Print an agent-mode step's prompt with context injected | output only |
 | `founder submit <step> <file\|->` | Save an agent-written artifact, run its gate, record it | the step's canonical artifact |
 | `founder challenge pre-idea --idea "..."` | Argues against building a startup at all | `00-challenge.md` |
-| `founder idea interview` | Interview until the problem is concrete | `01-idea/problem.md` |
+| `founder idea interview` | Interview until the problem is concrete, ending in a numbered testable hypothesis | `01-idea/problem.md` |
+| `founder run idea.competitors` (optional) | Argue each competitor tier wins; unresolved complaints from reviews | `01-idea/competitors.md` |
+| `founder run idea.market` (optional) | TAM/SAM/SOM with pressure-tested assumptions, 3 trends, user language | `01-idea/market.md` |
+| `founder run idea.discovery` | Founder drafts questions first, then the audit rewrites them into past-behaviour questions | `01-idea/interview-guide.md` |
+| `founder idea log --who W --persona P --has-problem y/n --last-time S --workaround W --pain 1-5` | Append one problem-interview entry | appends to `01-idea/interview-log.md` |
+| `founder run idea.synthesis` | Split the evidence supporting and challenging the hypothesis (after every 5 entries) | `01-idea/synthesis-N.md` |
+| `founder run idea.assumptions` | Exactly 3 riskiest assumptions with must-be-true and if-it-fails | `01-idea/assumptions.md` |
 | `founder idea prototype [--run-agent "<cmd>"]` | Cut the idea to one core feature | `01-idea/prototype-spec.md`, `01-idea/PROTOTYPE_TASK.md` |
-| `founder idea test` | Generate the user-test interview guide | `01-idea/interview-guide.md`, `01-idea/feedback-log.md` |
-| `founder idea log --who W --has-problem y/n --would-use y/n --notes N` | Append one tester entry | appends to `01-idea/feedback-log.md` |
-| `founder idea verdict yes\|no --reason R` | Record the go/no-go call | `01-idea/verdict.md` |
+| `founder idea test --who W --in-target-profile y/n --completed-core-task y/n --would-use y/n --quote Q` | Append one prototype-test entry | appends to `01-idea/prototype-tests.md` |
+| `founder idea verdict --problem-real yes\|no --solution-fits yes\|no --enough-signal yes\|no --evidence E` | Record each exit criterion and the go/no-go call | `01-idea/verdict.md` |
 | `founder mvp scope` | What v1 does and deliberately leaves out | `02-mvp/scope.md`, `02-mvp/BUILD_TASK.md` |
 | `founder launch ops` | Design the operating system | the four `03-launch` docs |
 | `founder launch spec <feature>` | Create a feature spec from the DoR template | `03-launch/specs/<slug>.md` |
@@ -195,12 +207,17 @@ resubmit. Any new session starts with `founder status` and `founder next`.
 ├── state.json
 ├── 00-challenge.md
 ├── 01-idea/
-│   ├── problem.md            # who has it, how often, how badly, what they do now
+│   ├── problem.md            # who has it, how often, how badly, what they do now, testable hypothesis
+│   ├── competitors.md        # optional: Direct/Indirect/Potential acquirers/Adjacent + complaints
+│   ├── market.md             # optional: TAM/SAM/SOM, market state, trends, user language
+│   ├── interview-guide.md    # target profile, personas, audited past-behaviour questions
+│   ├── interview-log.md      # one entry per problem interview
+│   ├── synthesis-N.md        # evidence supporting / challenging, one per 5 interviews
+│   ├── assumptions.md        # exactly 3 riskiest assumptions
 │   ├── prototype-spec.md     # one core feature, exclusions, acceptance test
 │   ├── PROTOTYPE_TASK.md     # brief for a coding agent
-│   ├── interview-guide.md
-│   ├── feedback-log.md       # one entry per tester
-│   ├── verdict.md            # yes / no + reason
+│   ├── prototype-tests.md    # one entry per prototype tester
+│   ├── verdict.md            # 3 exit criteria + evidence + go/no-go
 │   └── challenge.md
 ├── 02-mvp/
 │   ├── scope.md              # Does (each traced to the problem) / Deliberately leaves out

@@ -22,7 +22,83 @@ FIXTURES = {
         "## How badly\n"
         "Each integration eats a full unpaid day, and late delivery costs them goodwill.\n"
         "## What they do about it now\n"
-        "They copy glue code from an old project and patch it until it works."
+        "They copy glue code from an old project and patch it until it works.\n"
+        "## Testable hypothesis\n"
+        "Solo founders at small software agencies lose 8+ unpaid hours per client "
+        "integration because no tool turns an API doc into a draft integration."
+    ),
+    "idea.competitors": (
+        "## Direct\n"
+        "- DocStack sells API-doc-to-SDK generation to enterprises: they could add a "
+        "solo tier tomorrow, which is why this is a real threat.\n"
+        "## Indirect\n"
+        "- Copy-paste from a previous project costs nothing, so the substitute is the "
+        "founder's own habit; a real threat because it is free.\n"
+        "## Potential acquirers\n"
+        "- DocStack again: if the draft quality is good they would rather buy than build.\n"
+        "## Adjacent\n"
+        "- Freelance marketplaces one pivot away could bundle integration help with gigs.\n"
+        "## Unresolved complaints\n"
+        "G2 reviews of DocStack complain the output needs heavy rewrites for small APIs; "
+        "the hypothesis addresses this by targeting solo-scale APIs the tool ignores."
+    ),
+    "idea.market": (
+        "## TAM\n"
+        "About 500k solo software contractors worldwide; assumes they all do client "
+        "integrations, which is probably half true.\n"
+        "## SAM\n"
+        "About 50k English-speaking contractors who bill hourly and feel the pain weekly.\n"
+        "## SOM\n"
+        "About 500 in year one through two communities; assumes a 1% conversion.\n"
+        "## Market state and buyers\n"
+        "Expanding: more solo contractors every year. The buyer and the user are the "
+        "same person, so there is no procurement to convince.\n"
+        "## Trends\n"
+        "- AI disclosure rules for client deliverables tighten over the next 2 years (headwind)\n"
+        "- LLM document parsing keeps getting cheaper and better (tailwind)\n"
+        "- More agencies shed staff to per-project contractors (tailwind)\n"
+        "## User language\n"
+        "\"I lose a whole day to plumbing every time a client hands me a Swagger file.\""
+    ),
+    "idea.discovery": (
+        "## Target profile\n"
+        "Solo founders and freelance developers at small software agencies, 0-5 people, "
+        "senior enough to own client delivery themselves.\n"
+        "## Personas\n"
+        "- Priya: freelance backend developer, three retainer clients, does an "
+        "integration roughly twice a month.\n"
+        "## Founder's draft questions\n"
+        "- Draft 1: asks whether they would adopt such a tool (future-facing)\n"
+        "- Draft 2: suggests hand-writing is a waste of time (leading)\n"
+        "- Draft 3: asks generally how they handle integrations (too broad)\n"
+        "## Question audit\n"
+        "Question 1 is future-facing and socially desirable: people say yes to be "
+        "nice. Rewritten: tell me about the last time a client handed you a new API "
+        "doc; what did you do next, step by step?\n"
+        "Question 2 is leading. Rewritten: what did that last integration cost you in "
+        "hours, and how did that feel against the fixed fee?\n"
+        "Question 3 is too broad. Rewritten: when you started your most recent "
+        "integration, where did you copy the first code from?"
+    ),
+    "idea.synthesis": (
+        "## Evidence supporting\n"
+        "All five interviews described losing most of a day on a fresh integration; "
+        "Priya quoted \"a whole day of plumbing\" unprompted.\n"
+        "## Evidence challenging\n"
+        "Two interviews said the copied glue code works well enough and they would "
+        "not change habits for a tool that only half works.\n"
+        "## Bias check\n"
+        "Supporting is longer than challenging: is this the data, or what I wanted "
+        "to find?"
+    ),
+    "idea.assumptions": (
+        "## Riskiest assumptions\n"
+        "\n"
+        "| Assumption | Must be true | If it fails |\n"
+        "| --- | --- | --- |\n"
+        "| Pasted API docs are parseable enough to draft from | Most client docs describe endpoints in a regular shape | The prototype only handles the one demo doc and generalises never |\n"
+        "| The draft saves the first half of the work | Reviewing a draft is faster than writing from scratch | Testers finish slower than hand-writing and drop off |\n"
+        "| Solo contractors will adopt a paid single-purpose tool | They already pay for small tools that save hours | They stay on copy-paste because free beats faster |"
     ),
     "idea.prototype": (
         "## Core feature\n"
@@ -31,12 +107,6 @@ FIXTURES = {
         "- No accounts, no marketplace, no dashboard beyond the single screen.\n"
         "## Acceptance test\n"
         "Paste a sample API doc and get a runnable draft file with no syntax errors."
-    ),
-    "idea.test_guide": (
-        "# Prototype interview guide\n\n"
-        "Before showing anything, ask how they handle client integrations today and "
-        "what the last one cost them. Show the prototype, watch silently, then ask "
-        "what they would change and whether they would use it on their next project."
     ),
     "mvp.scope": (
         "## Does\n"
@@ -125,8 +195,12 @@ FIXTURES = {
 QUESTIONS = {
     "challenge": "Question 1: Before I argue against it, describe the startup in one sentence.",
     "idea.interview": "Question 1: Who do you believe has this problem, and what do they do about it now?",
+    "idea.competitors": "Question 1: Which existing tool would a customer reach for instead of yours?",
+    "idea.market": "Question 1: How many people do you believe have this problem, and what is that number based on?",
+    "idea.discovery": "Question 1: Draft the questions you would ask a target user; we will audit them together.",
+    "idea.synthesis": "Question 1: Which interview surprised you the most, and why?",
+    "idea.assumptions": "Question 1: What must be true for your solution to work at all?",
     "idea.prototype": "Question 1: What is the one feature your idea depends on?",
-    "idea.test_guide": "Question 1: Who will you put this prototype in front of first?",
     "mvp.scope": "Question 1: Which single part of the problem hurt your testers most?",
     "launch.cadence": "Question 1: How many days a week can you realistically ship?",
     "launch.spec_template": "Question 1: What must be true before you let an agent build a feature?",

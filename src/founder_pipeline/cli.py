@@ -14,8 +14,9 @@ from rich.table import Table
 from . import engine
 from .gates import checkbox_items
 from .engine import (
+    INTERVIEW_LOG_TEMPLATE,
     LAUNCH_OPS_STEPS,
-    LOG_TEMPLATE,
+    PROTOTYPE_TESTS_TEMPLATE,
     next_action,
     prompt_for,
     run_challenge,
@@ -319,49 +320,91 @@ def prototype(workspace: Path = WorkspaceOption,
     _ = paths
 
 
-@idea_app.command("test")
-def test(workspace: Path = WorkspaceOption, answers_file: Path = AnswersOption):
-    """Generate the user-test interview guide; writes 01-idea/interview-guide.md and feedback-log.md."""
-    _run(_resolve(workspace), "idea.test_guide", answers_file)
-
-
 @idea_app.command("log")
-def log_entry(who: str = typer.Option(..., "--who", help="Who you put the prototype in front of."),
-              has_problem: str = typer.Option(..., "--has-problem", help="Does this person have the problem? y or n."),
-              would_use: str = typer.Option(..., "--would-use", help="Would they use the prototype? y or n."),
+def log_entry(who: str = typer.Option(..., "--who", help="Who you interviewed."),
+              persona: str = typer.Option(..., "--persona", help="Which target persona they match."),
+              has_problem: str = typer.Option(..., "--has-problem", help="Do they have the problem? y or n."),
+              last_time: str = typer.Option(..., "--last-time", help="The story of the last time it happened."),
+              workaround: str = typer.Option(..., "--workaround", help="What they do about it now."),
+              pain: int = typer.Option(..., "--pain", help="How badly it hurts, 1 to 5."),
               notes: str = typer.Option("", "--notes", help="Anything worth remembering."),
               workspace: Path = WorkspaceOption):
-    """Append one tester entry to 01-idea/feedback-log.md."""
-    if has_problem not in ("y", "n") or would_use not in ("y", "n"):
-        console.print("[red]--has-problem and --would-use must be y or n.[/]")
+    """Append one problem-interview entry to 01-idea/interview-log.md."""
+    if has_problem not in ("y", "n"):
+        console.print("[red]--has-problem must be y or n.[/]")
+        raise typer.Exit(1)
+    if not 1 <= pain <= 5:
+        console.print("[red]--pain must be between 1 and 5.[/]")
         raise typer.Exit(1)
     ws = _resolve(workspace)
-    log_path = stage_dir(ws, "idea") / "feedback-log.md"
+    log_path = stage_dir(ws, "idea") / "interview-log.md"
     if not log_path.exists():
-        log_path.write_text(LOG_TEMPLATE)
+        log_path.write_text(INTERVIEW_LOG_TEMPLATE)
     with log_path.open("a") as f:
         f.write(
-            f"### Tester: {who}\n"
+            f"### Interview: {who}\n"
+            f"- Persona: {persona}\n"
             f"- Has the problem: {has_problem}\n"
-            f"- Would use: {would_use}\n"
+            f"- Last time: {last_time}\n"
+            f"- Workaround: {workaround}\n"
+            f"- Pain: {pain}/5\n"
             f"- Notes: {notes}\n\n"
         )
     console.print(f"[green]Logged:[/] {who}")
 
 
+@idea_app.command("test")
+def test_entry(who: str = typer.Option(..., "--who", help="Who you put the prototype in front of."),
+               in_target_profile: str = typer.Option(..., "--in-target-profile", help="Are they in the target profile? y or n."),
+               completed_core_task: str = typer.Option(..., "--completed-core-task", help="Did they complete the core task? y or n."),
+               would_use: str = typer.Option(..., "--would-use", help="Would they use the prototype? y or n."),
+               quote: str = typer.Option(..., "--quote", help="Something they actually said."),
+               workspace: Path = WorkspaceOption):
+    """Append one prototype-test entry to 01-idea/prototype-tests.md."""
+    for name, v in (("--in-target-profile", in_target_profile), ("--completed-core-task", completed_core_task), ("--would-use", would_use)):
+        if v not in ("y", "n"):
+            console.print(f"[red]{name} must be y or n.[/]")
+            raise typer.Exit(1)
+    ws = _resolve(workspace)
+    log_path = stage_dir(ws, "idea") / "prototype-tests.md"
+    if not log_path.exists():
+        log_path.write_text(PROTOTYPE_TESTS_TEMPLATE)
+    with log_path.open("a") as f:
+        f.write(
+            f"### Tester: {who}\n"
+            f"- In target profile: {in_target_profile}\n"
+            f"- Completed core task: {completed_core_task}\n"
+            f"- Would use: {would_use}\n"
+            f"- Quote: {quote}\n\n"
+        )
+    console.print(f"[green]Logged:[/] {who}")
+
+
 @idea_app.command()
-def verdict(answer: str = typer.Argument(..., help="yes or no."),
-            reason: str = typer.Option(..., "--reason", help="Why you decided this."),
+def verdict(problem_real: str = typer.Option(..., "--problem-real", help="Exit criterion 1: is the problem real and specific? yes or no."),
+            solution_fits: str = typer.Option(..., "--solution-fits", help="Exit criterion 2: does the solution fit the validated problem? yes or no."),
+            enough_signal: str = typer.Option(..., "--enough-signal", help="Exit criterion 3: enough signal to build an MVP? yes or no."),
+            evidence: str = typer.Option(..., "--evidence", help="Evidence references for the call."),
             workspace: Path = WorkspaceOption):
     """Record the go/no-go verdict in 01-idea/verdict.md."""
-    if answer not in ("yes", "no"):
-        console.print("[red]Verdict must be yes or no.[/]")
-        raise typer.Exit(1)
+    answers = {"--problem-real": problem_real, "--solution-fits": solution_fits, "--enough-signal": enough_signal}
+    for flag, value in answers.items():
+        if value not in ("yes", "no"):
+            console.print(f"[red]{flag} must be yes or no.[/]")
+            raise typer.Exit(1)
     ws = _resolve(workspace)
+    overall = "yes" if all(v == "yes" for v in answers.values()) else "no"
     path = stage_dir(ws, "idea") / "verdict.md"
-    path.write_text(f"# Verdict\n\n**Verdict:** {answer}\n\n**Reason:** {reason}\n")
+    path.write_text(
+        "# Verdict\n\n"
+        f"**Problem real:** {problem_real}\n"
+        f"**Solution fits:** {solution_fits}\n"
+        f"**Enough signal:** {enough_signal}\n"
+        f"**Evidence:** {evidence}\n"
+        f"**Verdict:** {overall}\n"
+    )
     console.print(f"[green]Written:[/] {path}")
-    if answer == "no":
+    if overall == "no":
         console.print("[yellow]Verdict is no: the idea stage gate will not pass.[/]")
 
 

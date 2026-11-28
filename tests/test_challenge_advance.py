@@ -32,17 +32,35 @@ def test_idea_stage_challenge_then_advance(tmp_path):
     ws = _init(tmp_path)
     answers = tmp_path / "answers.yaml"
     answers.write_text("- I build integrations by hand.\n")
-    for cmd in (["idea", "interview"], ["idea", "prototype"], ["idea", "test"]):
+    for cmd in (["run", "idea.interview"], ["run", "idea.discovery"],
+                ["run", "idea.assumptions"], ["idea", "prototype"]):
         res = runner.invoke(app, [*cmd, "--workspace", str(ws), "--answers-file", str(answers)])
+        assert res.exit_code == 0, res.output
+    for step in ("idea.competitors", "idea.market"):
+        res = runner.invoke(app, ["skip", step, "--reason", "not now", "--workspace", str(ws)])
         assert res.exit_code == 0, res.output
     for i in range(5):
         res = runner.invoke(
             app,
-            ["idea", "log", "--who", f"tester {i}", "--has-problem", "y",
-             "--would-use", "y", "--workspace", str(ws)],
+            ["idea", "log", "--who", f"interview {i}", "--persona", "solo founder",
+             "--has-problem", "y", "--last-time", "last Tuesday", "--workaround", "copy-paste",
+             "--pain", "4", "--workspace", str(ws)],
         )
         assert res.exit_code == 0, res.output
-    res = runner.invoke(app, ["idea", "verdict", "yes", "--reason", "testers want it", "--workspace", str(ws)])
+    res = runner.invoke(app, ["run", "idea.synthesis", "--workspace", str(ws), "--answers-file", str(answers)])
+    assert res.exit_code == 0, res.output
+    for i in range(5):
+        res = runner.invoke(
+            app,
+            ["idea", "test", "--who", f"tester {i}", "--in-target-profile", "y",
+             "--completed-core-task", "y", "--would-use", "y", "--quote", "want it",
+             "--workspace", str(ws)],
+        )
+        assert res.exit_code == 0, res.output
+    res = runner.invoke(
+        app, ["idea", "verdict", "--problem-real", "yes", "--solution-fits", "yes",
+              "--enough-signal", "yes", "--evidence", "testers want it", "--workspace", str(ws)]
+    )
     assert res.exit_code == 0, res.output
 
     challenge_answers = tmp_path / "challenge.yaml"

@@ -35,11 +35,13 @@ the `founder` CLI validates gates and tracks state in `state.json`.
 
 Steps you cannot do for the founder:
 
-- User tests: help write the guide (`founder prompt idea.test_guide`), then log
-  what the founder reports, one entry per tester:
-  `founder idea log --who W --has-problem y|n --would-use y|n --notes "..."`
+- The founder drafts discovery questions first; audit them for bias
+  (`founder prompt idea.discovery`), then log each problem interview:
+  `founder idea log --who W --persona P --has-problem y|n --last-time S --workaround W --pain 1-5`
+- Prototype tests (a prototype is a prop; the conversations are the evidence):
+  `founder idea test --who W --in-target-profile y|n --completed-core-task y|n --would-use y|n --quote "..."`
 - The go/no-go verdict is the founder's call:
-  `founder idea verdict yes|no --reason "..."`
+  `founder idea verdict --problem-real yes|no --solution-fits yes|no --enough-signal yes|no --evidence "..."`
 - `founder advance` only after the stage's challenge has the founder's response
   to every counterargument.
 
@@ -70,7 +72,7 @@ continues the loop.
 | Stage | Steps (in order) | Gate | Artifacts |
 | --- | --- | --- | --- |
 | pre-idea | pre-idea challenge | every counterargument answered | `00-challenge.md` |
-| idea | idea.interview, idea.prototype, idea.test_guide, idea.log, idea.verdict, challenge, advance | problem concrete, one core feature, min testers confirmed, verdict yes | `01-idea/problem.md`, `prototype-spec.md`, `interview-guide.md`, `feedback-log.md`, `verdict.md`, `challenge.md` |
+| idea | idea.interview, idea.competitors (opt), idea.market (opt), idea.discovery, idea.log, idea.synthesis, idea.assumptions, idea.prototype, idea.test, idea.verdict, challenge, advance | numbered hypothesis, ≥5 confirming interviews + synthesis, 5 target-profile testers, all 3 exit criteria yes | `01-idea/problem.md`, `competitors.md`, `market.md`, `interview-guide.md`, `interview-log.md`, `synthesis-N.md`, `assumptions.md`, `prototype-spec.md`, `prototype-tests.md`, `verdict.md`, `challenge.md` |
 | mvp | mvp.scope, challenge, advance | every Does bullet traced to the problem | `02-mvp/scope.md` |
 | launch | launch.cadence, launch.spec_template, launch.bug_triage, launch.weekly_metrics, challenge, advance | the four ops docs are real | `03-launch/shipping-cadence.md`, `spec-template.md`, `bug-triage.md`, `weekly-metrics.md` |
 | scale | scale.map, scale.away_week, scale.delegation_plan, challenge, advance | every yes-row decision gets an owner or rule | `04-scale/decisions.md`, `away-week.md`, `delegation-plan.md` |

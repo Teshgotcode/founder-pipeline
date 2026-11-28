@@ -26,12 +26,19 @@ cd ws
 
 run challenge pre-idea --idea "A tool that turns client API docs into draft integrations" --answers-file ../challenge.yaml
 run idea interview --answers-file ../answers.yaml
-run idea prototype --answers-file ../answers.yaml
-run idea test --answers-file ../answers.yaml
+run run idea.competitors --answers-file ../answers.yaml
+run skip idea.market --reason "no market data yet; revisit after synthesis"
+run run idea.discovery --answers-file ../answers.yaml
 for i in 1 2 3 4 5; do
-  run idea log --who "tester $i" --has-problem y --would-use y --notes "confirmed the pain"
+  run idea log --who "interview $i" --persona "solo founder" --has-problem y --last-time "last client handoff" --workaround "copied glue code" --pain 4 --notes "confirmed the pain"
 done
-run idea verdict yes --reason "Five testers confirmed the problem and want it"
+run run idea.synthesis --answers-file ../answers.yaml
+run run idea.assumptions --answers-file ../answers.yaml
+run idea prototype --answers-file ../answers.yaml
+for i in 1 2 3 4 5; do
+  run idea test --who "tester $i" --in-target-profile y --completed-core-task y --would-use y --quote "when can I use this?"
+done
+run idea verdict --problem-real yes --solution-fits yes --enough-signal yes --evidence "5 of 5 interviews confirmed the pain; 5 of 5 target-profile testers completed the core task"
 run challenge --answers-file ../challenge.yaml
 run advance
 

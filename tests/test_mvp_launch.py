@@ -41,17 +41,35 @@ def _write_answers(tmp_path, name, text):
 
 def _run_idea_stage(tmp_path, ws):
     answers = _write_answers(tmp_path, "answers.yaml", ANSWERS)
-    for cmd in (["idea", "interview"], ["idea", "prototype"], ["idea", "test"]):
+    for cmd in (["idea", "interview"], ["run", "idea.discovery"],
+                ["run", "idea.assumptions"], ["idea", "prototype"]):
         res = runner.invoke(app, [*cmd, "--workspace", str(ws), "--answers-file", str(answers)])
+        assert res.exit_code == 0, res.output
+    for step in ("idea.competitors", "idea.market"):
+        res = runner.invoke(app, ["skip", step, "--reason", "not now", "--workspace", str(ws)])
         assert res.exit_code == 0, res.output
     for i in range(5):
         res = runner.invoke(
             app,
-            ["idea", "log", "--who", f"tester {i}", "--has-problem", "y",
-             "--would-use", "y", "--workspace", str(ws)],
+            ["idea", "log", "--who", f"interview {i}", "--persona", "solo founder",
+             "--has-problem", "y", "--last-time", "last Tuesday", "--workaround", "copy-paste",
+             "--pain", "4", "--workspace", str(ws)],
         )
         assert res.exit_code == 0, res.output
-    res = runner.invoke(app, ["idea", "verdict", "yes", "--reason", "testers want it", "--workspace", str(ws)])
+    res = runner.invoke(app, ["run", "idea.synthesis", "--workspace", str(ws), "--answers-file", str(answers)])
+    assert res.exit_code == 0, res.output
+    for i in range(5):
+        res = runner.invoke(
+            app,
+            ["idea", "test", "--who", f"tester {i}", "--in-target-profile", "y",
+             "--completed-core-task", "y", "--would-use", "y", "--quote", "want it",
+             "--workspace", str(ws)],
+        )
+        assert res.exit_code == 0, res.output
+    res = runner.invoke(
+        app, ["idea", "verdict", "--problem-real", "yes", "--solution-fits", "yes",
+              "--enough-signal", "yes", "--evidence", "testers want it", "--workspace", str(ws)]
+    )
     assert res.exit_code == 0, res.output
     challenge = _write_answers(tmp_path, "challenge.yaml", CHALLENGE_ANSWERS)
     res = runner.invoke(app, ["challenge", "--workspace", str(ws), "--answers-file", str(challenge)])

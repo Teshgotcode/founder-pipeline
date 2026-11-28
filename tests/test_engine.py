@@ -203,43 +203,35 @@ def test_skip_hides_step_from_next_but_gates_still_hold(tmp_path):
 
 def test_next_marks_optional_steps_and_advance_ignores_them(tmp_path):
     ws = _init(tmp_path)
-    # a fake optional step, as the v2 rounds will add (e.g. idea.competitors)
-    fake = {
-        "id": "idea.competitors", "stage": "idea", "kind": "chat", "required": False,
-        "source": "playbook", "prompt": "idea_interview.md", "artifacts": ["01-idea/competitors.md"],
-        "writer": "plain", "why": "map the competitors", "command": "founder prompt idea.competitors",
-    }
-    engine.STEPS.insert(2, fake)  # right after idea.interview
-    try:
-        res = runner.invoke(app, ["skip", "pre-idea", "--reason", "x", "--workspace", str(ws)])
-        assert res.exit_code == 0, res.output
+    res = runner.invoke(app, ["skip", "pre-idea", "--reason", "x", "--workspace", str(ws)])
+    assert res.exit_code == 0, res.output
 
-        # a required step still comes first when it is pending
-        res = runner.invoke(app, ["next", "--json", "--workspace", str(ws)])
-        info = json.loads(res.output)
-        assert info["step"] == "idea.interview"
-        assert info["optional"] is False
+    # a required step still comes first when it is pending
+    res = runner.invoke(app, ["next", "--json", "--workspace", str(ws)])
+    info = json.loads(res.output)
+    assert info["step"] == "idea.interview"
+    assert info["optional"] is False
 
-        # once the required step is done, next offers the optional one, marked optional
-        answers = tmp_path / "a.yaml"
-        answers.write_text("- I am the founder and I have this problem.\n")
-        res = runner.invoke(app, ["run", "idea.interview", "--workspace", str(ws), "--answers-file", str(answers)])
-        assert res.exit_code == 0, res.output
-        res = runner.invoke(app, ["next", "--workspace", str(ws)])
-        assert res.exit_code == 0, res.output
-        assert "idea.competitors" in res.output
-        assert "(optional)" in res.output
+    # once the required step is done, next offers the optional one, marked optional
+    answers = tmp_path / "a.yaml"
+    answers.write_text("- I am the founder and I have this problem.\n")
+    res = runner.invoke(app, ["run", "idea.interview", "--workspace", str(ws), "--answers-file", str(answers)])
+    assert res.exit_code == 0, res.output
+    res = runner.invoke(app, ["next", "--workspace", str(ws)])
+    assert res.exit_code == 0, res.output
+    assert "idea.competitors" in res.output
+    assert "(optional)" in res.output
 
-        # skipping the optional step moves next on to the following required step
-        res = runner.invoke(app, ["skip", "idea.competitors", "--reason", "not now", "--workspace", str(ws)])
-        assert res.exit_code == 0, res.output
-        res = runner.invoke(app, ["next", "--json", "--workspace", str(ws)])
-        info = json.loads(res.output)
-        assert info["step"] == "idea.prototype"
-        state = json.loads((ws / "state.json").read_text())
-        assert state["skipped"]["idea.competitors"]["reason"] == "not now"
-    finally:
-        engine.STEPS.remove(fake)
+    # skipping the optional step moves next on to the following required step
+    res = runner.invoke(app, ["skip", "idea.competitors", "--reason", "not now", "--workspace", str(ws)])
+    assert res.exit_code == 0, res.output
+    res = runner.invoke(app, ["skip", "idea.market", "--reason", "not now", "--workspace", str(ws)])
+    assert res.exit_code == 0, res.output
+    res = runner.invoke(app, ["next", "--json", "--workspace", str(ws)])
+    info = json.loads(res.output)
+    assert info["step"] == "idea.discovery"
+    state = json.loads((ws / "state.json").read_text())
+    assert state["skipped"]["idea.competitors"]["reason"] == "not now"
 
 
 def test_playbook_markdown_and_stage_filter(tmp_path):
