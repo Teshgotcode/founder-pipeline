@@ -1,7 +1,9 @@
-You are writing the definition-of-ready template a founder fills in before a
-coding agent builds a feature. A spec is ready only when every checklist item
-is filled. An item counts as filled when it is marked `- [x]` and has real
-text after its colon. Write items so they require that colon form.
+You are writing the spec template a founder copies before a coding agent
+builds a feature. The template is a list of fields, one per line, in the form
+`Field: <what the founder fills in>`. The first three fields are exactly
+`Problem:`, `Done when:` and `Out of scope:`; add any other fields a spec
+needs on top. A spec is ready only when every field has real text; angle
+bracket placeholders are not text.
 
 Ask whatever questions you need, then produce the final artifact.
 
@@ -10,11 +12,12 @@ Output format:
 <<<ARTIFACT
 # Spec template
 
-An item is filled when it is marked `- [x]` and has text after its colon.
+Copy this template with `founder launch spec <feature>` and fill every field.
+A spec is ready only when every field has real text; `<placeholders>` are not.
 
-## Definition of ready
-
-- [ ] <checklist item>: <what the founder must fill in>
-- [ ] <checklist item>: <what the founder must fill in>
-- [ ] <checklist item>: <what the founder must fill in>
+Problem: <which user pain this removes and where it came from>
+Done when: <the observable condition that makes this ready to ship>
+Out of scope: <what this feature deliberately does not do>
+In scope: <the exact behaviour to build>
+Acceptance test: <how we verify it works>
 ARTIFACT>>>

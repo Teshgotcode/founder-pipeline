@@ -56,11 +56,20 @@ run challenge --answers-file ../challenge.yaml
 run advance
 
 run launch ops --answers-file ../answers.yaml
+run run launch.founder_load --answers-file ../answers.yaml
+run run launch.tech_debt --answers-file ../answers.yaml
+run run launch.compliance --answers-file ../answers.yaml
+run run launch.growth --answers-file ../answers.yaml
 run challenge --answers-file ../challenge.yaml
 run advance
 
 run scale map --answers-file ../answers.yaml
 run scale away-test --answers-file ../answers.yaml
+run skip scale.enterprise --reason "no enterprise prospects in the pipeline yet"
+run skip scale.moat --reason "revisit after ten more customers"
+run skip scale.lockin --reason "fewer than ten customers to audit"
+run skip scale.gtm --reason "pipeline is still founder-run"
+run run scale.knowledge --answers-file ../answers.yaml
 run challenge --answers-file ../challenge.yaml
 run advance
 

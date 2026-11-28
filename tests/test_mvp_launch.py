@@ -287,30 +287,60 @@ def test_launch_ops_writes_four_docs_and_passes_gate(tmp_path):
     assert res.exit_code == 0, res.output
     for name in ("shipping-cadence.md", "spec-template.md", "bug-triage.md", "weekly-metrics.md"):
         assert (ws / "03-launch" / name).exists(), name
+    cadence = (ws / "03-launch" / "shipping-cadence.md").read_text()
+    for day in ("Mon", "Tue", "Wed", "Thu", "Fri"):
+        assert f"| {day} |" in cadence
+    assert "| ship |" in cadence
+    spec_template = (ws / "03-launch" / "spec-template.md").read_text()
+    for field in ("Problem:", "Done when:", "Out of scope:"):
+        assert f"\n{field}" in spec_template
+    triage = (ws / "03-launch" / "bug-triage.md").read_text()
+    for bucket in ("## Now", "## Next", "## Later"):
+        assert bucket in triage
+    metrics = (ws / "03-launch" / "weekly-metrics.md").read_text()
+    assert "| Metric | Source |" in metrics
     assert gate_ops(ws).passed
 
 
-def test_launch_gate_fails_on_short_or_bad_docs(tmp_path):
+def test_launch_gate_fails_on_missing_video_details(tmp_path):
     ws = _init(tmp_path)
-    (ws / "03-launch" / "shipping-cadence.md").write_text("ship sometimes\n")
-    (ws / "03-launch" / "spec-template.md").write_text("# t\n" + "- [ ] a: x\n" * 4)
-    (ws / "03-launch" / "bug-triage.md").write_text("fix bugs" * 30)
-    (ws / "03-launch" / "weekly-metrics.md").write_text("track stuff" * 20)
-    result = gate_ops(ws)
-    assert not result.passed
-    assert "shipping-cadence" in result.message
-    (ws / "03-launch" / "shipping-cadence.md").write_text("ship every tuesday and thursday\n" * 15)
-    # spec-template is now the short one
-    result = gate_ops(ws)
-    assert not result.passed
-    assert "spec-template" in result.message
-    (ws / "03-launch" / "spec-template.md").write_text(
-        "# t\n" + "long enough padding line\n" * 15 + "- [ ] a: x\n- [ ] b: y\n- [ ] c: z\n"
+    d = ws / "03-launch"
+    d.mkdir(exist_ok=True)
+    (d / "shipping-cadence.md").write_text(FIXTURES["launch.cadence"].replace(
+        "| Thu | Ship the sprint item to production | ship |",
+        "| Thu | Ship the sprint item to production | no |",
+    ).replace(
+        "| Fri | Ship bug fixes, review the release checklist | ship |",
+        "| Fri | Ship bug fixes, review the release checklist | no |",
+    ))
+    (d / "spec-template.md").write_text(FIXTURES["launch.spec_template"].replace("Out of scope: <what this feature deliberately does not do>\n", ""))
+    (d / "bug-triage.md").write_text(FIXTURES["launch.bug_triage"].replace("## Later\n\nAnnoyances and polish where nothing that matters is blocked. Scheduled\ninto a Friday fix batch or closed as wontfix within two weeks.\n\n", ""))
+    (d / "weekly-metrics.md").write_text(
+        FIXTURES["launch.metrics"].replace(
+            "| Metric | Source |\n| --- | --- |\n"
+            "| Activated signups | signup funnel query in the product db |\n"
+            "| Weekly active users | analytics dashboard |\n"
+            "| Bugs opened vs closed | issue tracker report |\n\n",
+            "",
+        )
     )
-    # bug-triage lacks severity levels
     result = gate_ops(ws)
     assert not result.passed
-    assert "bug-triage" in result.message
+    assert "ship day" in result.message
+    (d / "shipping-cadence.md").write_text(FIXTURES["launch.cadence"])
+    result = gate_ops(ws)
+    assert not result.passed
+    assert "Out of scope" in result.message
+    (d / "spec-template.md").write_text(FIXTURES["launch.spec_template"])
+    result = gate_ops(ws)
+    assert not result.passed
+    assert "Later" in result.message
+    (d / "bug-triage.md").write_text(FIXTURES["launch.bug_triage"])
+    result = gate_ops(ws)
+    assert not result.passed
+    assert "Metric | Source" in result.message
+    (d / "weekly-metrics.md").write_text(FIXTURES["launch.metrics"])
+    assert gate_ops(ws).passed
 
 
 def test_launch_ops_blocked_without_mvp_scope(tmp_path):
@@ -333,32 +363,126 @@ def test_spec_and_check_spec(tmp_path):
     assert res.exit_code == 0, res.output
     text = spec_path.read_text()
     assert "# Spec: Dark Mode" in text
-    assert text.count("- [ ]") >= 3
+    for field in ("Problem:", "Done when:", "Out of scope:"):
+        assert f"\n{field} " in text
 
-    # unfilled spec must fail and list the items
+    # a fresh copy is full of <placeholders>: check-spec must fail
     res = runner.invoke(app, ["launch", "check-spec", str(spec_path)])
     assert res.exit_code == 1
     assert "Not filled" in res.output
+    assert "Problem:" in res.output
 
-    # fill every item (checked, with text after a colon)
-    filled = "\n".join(
-        line.replace("- [ ]", "- [x]") + (" filled because it matters" if ":" not in line else "")
-        for line in text.splitlines()
+    # fill every field: pass
+    spec_path.write_text(
+        "# Spec: Dark Mode\n\n"
+        "Problem: users at night cannot read the builder\n"
+        "Done when: a toggle in settings switches the theme and persists\n"
+        "Out of scope: custom theme colors\n"
+        "Acceptance test: reload keeps the chosen theme\n"
     )
-    spec_path.write_text(filled)
     res = runner.invoke(app, ["launch", "check-spec", str(spec_path)])
     assert res.exit_code == 0, res.output
 
-    # checked without text after a colon still fails
-    spec_path.write_text("# Spec: Dark Mode\n\n- [x] done\n")
+    # an empty field still fails
+    spec_path.write_text(
+        "# Spec: Dark Mode\n\n"
+        "Problem: users at night cannot read the builder\n"
+        "Done when:\n"
+        "Out of scope: custom theme colors\n"
+    )
     res = runner.invoke(app, ["launch", "check-spec", str(spec_path)])
     assert res.exit_code == 1
+    assert "Done when:" in res.output
 
-    # checked with an unfilled <placeholder> after the colon still fails
-    spec_path.write_text("# Spec: Dark Mode\n\n- [x] Problem: <fill in>\n")
+    # a <placeholder> value still fails
+    spec_path.write_text(
+        "# Spec: Dark Mode\n\n"
+        "Problem: users at night cannot read the builder\n"
+        "Done when: a toggle in settings switches the theme\n"
+        "Out of scope: <fill in later>\n"
+    )
     res = runner.invoke(app, ["launch", "check-spec", str(spec_path)])
     assert res.exit_code == 1
-    assert "Not filled" in res.output
+    assert "Out of scope:" in res.output
+
+    # the check is generic: an extra template field is checked too
+    template_path = ws / "03-launch" / "spec-template.md"
+    template_path.write_text(
+        "# Spec template\n\n"
+        "Problem: <which pain>\n"
+        "Done when: <observable condition>\n"
+        "Out of scope: <what this does not do>\n"
+        "Rollback: <how we undo it>\n"
+    )
+    res = runner.invoke(app, ["launch", "spec", "Extra Field", "--workspace", str(ws)])
+    assert res.exit_code == 0, res.output
+    extra = ws / "03-launch" / "specs" / "extra-field.md"
+    assert "Rollback:" in extra.read_text()
+    res = runner.invoke(app, ["launch", "check-spec", str(extra)])
+    assert res.exit_code == 1
+    assert "Rollback:" in res.output
+
+
+def test_founder_load_gate_requires_automate_details(tmp_path):
+    ws = _init(tmp_path)
+    (ws / "03-launch").mkdir(exist_ok=True)
+    (ws / "03-launch" / "founder-load.md").write_text(FIXTURES["launch.founder_load"])
+    assert engine.step_gate(ws, "launch.founder_load").passed
+    # an automate row without its detail block fails
+    (ws / "03-launch" / "founder-load.md").write_text(
+        FIXTURES["launch.founder_load"].replace("### Bug prioritization\n", "### Bug queue\n")
+    )
+    r = engine.step_gate(ws, "launch.founder_load")
+    assert not r.passed
+    assert "Bug prioritization" in r.message
+    # a detail block missing a field fails
+    (ws / "03-launch" / "founder-load.md").write_text(
+        FIXTURES["launch.founder_load"].replace("- Destination: the sprint board\n", "")
+    )
+    r = engine.step_gate(ws, "launch.founder_load")
+    assert not r.passed
+    assert "Destination" in r.message
+
+
+def test_tech_debt_gate_requires_sequencing_and_claude_note(tmp_path):
+    ws = _init(tmp_path)
+    d = ws / "03-launch"
+    d.mkdir(exist_ok=True)
+    (d / "tech-debt.md").write_text(FIXTURES["launch.tech_debt"])
+    assert engine.step_gate(ws, "launch.tech_debt").passed
+    bad = FIXTURES["launch.tech_debt"].replace("fix-before-next-release", "someday")
+    (d / "tech-debt.md").write_text(bad)
+    r = engine.step_gate(ws, "launch.tech_debt")
+    assert not r.passed
+    assert "sequencing" in r.message
+    (d / "tech-debt.md").write_text(FIXTURES["launch.tech_debt"].replace("## CLAUDE.md note\n\nRecord the MVP-era decisions from 02-mvp/CLAUDE.md verbatim in every agent\ncontext: stateless requests, drafts never stored, parser before renderer.\nCoding agents that reread them stop drifting.\n", ""))
+    r = engine.step_gate(ws, "launch.tech_debt")
+    assert not r.passed
+    assert "CLAUDE.md note" in r.message
+
+
+def test_compliance_gate_requires_all_four_sections(tmp_path):
+    ws = _init(tmp_path)
+    d = ws / "03-launch"
+    d.mkdir(exist_ok=True)
+    (d / "compliance.md").write_text(FIXTURES["launch.compliance"])
+    assert engine.step_gate(ws, "launch.compliance").passed
+    (d / "compliance.md").write_text(FIXTURES["launch.compliance"].replace("## Workstream owner\n\nThe founding engineer owns the controls; the weekly ops review checks one\nitem per week.\n", ""))
+    r = engine.step_gate(ws, "launch.compliance")
+    assert not r.passed
+    assert "Workstream owner" in r.message
+
+
+def test_growth_gate_requires_numeric_unit_economics(tmp_path):
+    ws = _init(tmp_path)
+    d = ws / "03-launch"
+    d.mkdir(exist_ok=True)
+    (d / "growth.md").write_text(FIXTURES["launch.growth"])
+    assert engine.step_gate(ws, "launch.growth").passed
+    (d / "growth.md").write_text(FIXTURES["launch.growth"].replace("$40 (estimate)", "cheap"))
+    r = engine.step_gate(ws, "launch.growth")
+    assert not r.passed
+    assert "CAC" in r.message
 
 
 def test_full_flow_mvp_to_launch_to_scale(tmp_path):
@@ -368,15 +492,18 @@ def test_full_flow_mvp_to_launch_to_scale(tmp_path):
     answers = _write_answers(tmp_path, "answers.yaml", ANSWERS)
     res = runner.invoke(app, ["launch", "ops", "--workspace", str(ws), "--answers-file", str(answers)])
     assert res.exit_code == 0, res.output
+    for step in ("launch.founder_load", "launch.tech_debt", "launch.compliance", "launch.growth"):
+        res = runner.invoke(app, ["run", step, "--workspace", str(ws), "--answers-file", str(answers)])
+        assert res.exit_code == 0, res.output
     challenge = _write_answers(tmp_path, "challenge.yaml", CHALLENGE_ANSWERS)
     res = runner.invoke(app, ["challenge", "--workspace", str(ws), "--answers-file", str(challenge)])
     assert res.exit_code == 0, res.output
 
     # advance is blocked while a launch gate fails
-    (ws / "03-launch" / "bug-triage.md").write_text("no severities here, just vibes " * 10)
+    (ws / "03-launch" / "bug-triage.md").write_text("we will figure out triage when it happens " * 6)
     res = runner.invoke(app, ["advance", "--workspace", str(ws)])
     assert res.exit_code == 1
-    assert "severity" in res.output
+    assert "Now" in res.output
 
     runner.invoke(app, ["launch", "ops", "--workspace", str(ws), "--answers-file", str(answers)])
     res = runner.invoke(app, ["advance", "--workspace", str(ws)])

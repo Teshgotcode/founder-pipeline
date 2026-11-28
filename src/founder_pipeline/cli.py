@@ -13,7 +13,7 @@ from rich.console import Console
 from rich.table import Table
 
 from . import engine
-from .gates import checkbox_items
+from .gates import is_placeholder
 from .engine import (
     INTERVIEW_LOG_TEMPLATE,
     LAUNCH_OPS_STEPS,
@@ -58,6 +58,14 @@ def _answers(answers_file: Path | None) -> list[str] | None:
         console.print("[red]Pass --answers-file when not interactive.[/]")
         raise typer.Exit(1)
     return None
+
+
+FIELD_LINE = re.compile(r"^([A-Za-z][A-Za-z ]*?):(.*)$", re.M)
+
+
+def _template_fields(text: str) -> list[tuple[str, str]]:
+    """(name, value) for every top-level `Field: value` line."""
+    return [(m.group(1).strip(), m.group(2).strip()) for m in FIELD_LINE.finditer(text)]
 
 
 def _current_stage(state: dict) -> str:
@@ -524,37 +532,41 @@ def ops(workspace: Path = WorkspaceOption, answers_file: Path = AnswersOption):
 @launch_app.command("spec")
 def spec(feature: str = typer.Argument(..., help="Feature name; the spec file is named from it."),
          workspace: Path = WorkspaceOption):
-    """Create 03-launch/specs/<slug>.md from the spec template's checklist."""
+    """Create 03-launch/specs/<slug>.md from the spec template's fields."""
     ws = _resolve(workspace)
     template_path = stage_dir(ws, "launch") / "spec-template.md"
     if not template_path.exists():
         console.print("[red]03-launch/spec-template.md missing — run `founder launch ops` first.[/]")
         raise typer.Exit(1)
+    fields = _template_fields(template_path.read_text())
+    if not fields:
+        console.print("[red]spec-template.md has no 'Field: value' lines to copy.[/]")
+        raise typer.Exit(1)
     slug = re.sub(r"[^a-z0-9]+", "-", feature.lower()).strip("-") or "spec"
-    items = [f"- [ ] {item}" for _, item in checkbox_items(template_path.read_text())]
     path = stage_dir(ws, "launch") / "specs" / f"{slug}.md"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"# Spec: {feature}\n\n" + "\n".join(items) + "\n")
+    lines = [f"# Spec: {feature}", ""]
+    lines += [f"{name}: {value}" for name, value in fields]
+    path.write_text("\n".join(lines) + "\n")
     console.print(f"[green]Written:[/] {path}")
 
 
 @launch_app.command("check-spec")
 def check_spec(file: Path = typer.Argument(..., help="Spec file to validate.")):
-    """Exit 1 listing every definition-of-ready item that is not filled."""
+    """Exit 1 while any spec field is empty or a <placeholder>."""
     if not file.exists():
         console.print(f"[red]File not found:[/] {file}")
         raise typer.Exit(1)
-    unfilled = []
-    for checked, item in checkbox_items(file.read_text()):
-        m = re.search(r":\s*(.*)$", item)
-        filled = checked and m and m.group(1).strip() and re.fullmatch(r"<[^>]*>", m.group(1).strip()) is None
-        if not filled:
-            unfilled.append(item)
+    unfilled = [
+        f"{name}: {value}"
+        for name, value in _template_fields(file.read_text())
+        if not value.strip() or is_placeholder(value)
+    ]
     if unfilled:
         for item in unfilled:
             console.print(f"[red]Not filled:[/] {item}")
         raise typer.Exit(1)
-    console.print("[green]All definition-of-ready items are filled.[/]")
+    console.print("[green]Every spec field is filled.[/]")
 
 
 @scale_app.command("map")

@@ -134,7 +134,7 @@ def test_rows_covered(tmp_path):
     )
     c = {
         "check": "rows_covered", "artifact": "plan.md", "from": "decisions.md",
-        "where": {"column": -1, "equals": "yes"}, "match_column": 0, "filled_column": 1,
+        "where": {"column": -1, "equals": "yes"}, "match_column": 0, "filled_columns": [1],
     }
     assert _check(tmp_path, "plan.md", good, c).passed
     partial = "| Decision | New owner or rule |\n| --- | --- |\n| Ship releases | On-call engineer |\n"

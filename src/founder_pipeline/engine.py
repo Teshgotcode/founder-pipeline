@@ -143,7 +143,11 @@ def _check_sections_present(ws, c, step):
     for title in c["sections"]:
         body = section(text, title)
         if body is None:
-            return GateResult(step["id"], False, _fmt(c.get("fail_msg", "missing section '## {section}'"), section=title))
+            return GateResult(
+                step["id"], False,
+                _fmt(c.get("fail_msg", "missing section '## {section}'"), section=title,
+                     artifact=Path(c["artifact"]).name),
+            )
         if (
             len(body) < c.get("min_chars", 1)
             or body.lower().strip(". ").rstrip() in {"tbd", "todo", "placeholder", "n/a", "..."}
@@ -189,7 +193,11 @@ def _check_bullet_pattern(ws, c, step):
 def _check_table_rows_min(ws, c, step):
     rows = table_rows(_read(ws, c["artifact"]) or "")
     if len(rows) < c["n"]:
-        return GateResult(step["id"], False, _fmt(c.get("fail_msg", "table has fewer than {n} rows"), n=c["n"], row=""))
+        return GateResult(
+            step["id"], False,
+            _fmt(c.get("fail_msg", "table has fewer than {n} rows"), n=c["n"], row="",
+                 artifact=Path(c["artifact"]).name),
+        )
     return GateResult(step["id"], True, f"{len(rows)} rows")
 
 
@@ -211,6 +219,44 @@ def _check_table_columns(ws, c, step):
                 step["id"], False, _fmt(c.get("fail_msg", "row needs at least {n} columns"), n=c["n"], row="|".join(r))
             )
     return GateResult(step["id"], True, f"every row has {c['n']} columns")
+
+
+def _check_column_pattern(ws, c, step):
+    rows = table_rows(_read(ws, c["artifact"]) or "")
+    col = c["column"]
+    for r in rows:
+        if len(r) <= abs(col) - (1 if col < 0 else 0):
+            return GateResult(step["id"], False, _fmt(c.get("fail_msg", "malformed row: {row}"), row="|".join(r), value=""))
+        if not re.search(c["pattern"], r[col], re.I):
+            return GateResult(
+                step["id"], False,
+                _fmt(c.get("fail_msg", "column {column} does not match {pattern}"), column=col, pattern=c["pattern"], row="|".join(r), value=r[col]),
+            )
+    return GateResult(step["id"], True, "column values match")
+
+
+def _check_row_details(ws, c, step):
+    """For each table row whose `where` column equals a value, a `### <row>`
+    detail block must exist with a `- <Field>:` line per named field."""
+    text = _read(ws, c["artifact"])
+    if text is None:
+        return _missing(ws, c, step["id"])
+    where = c["where"]
+    col = where["column"]
+    tasks = [
+        r[0] for r in table_rows(text)
+        if len(r) >= abs(col) and norm_cell(r[col]) == where["equals"]
+    ]
+    for task in tasks:
+        m = re.search(rf"^### {re.escape(task)}[ \t]*\n(.*?)(?=^### |^## |\Z)", text, re.M | re.S | re.I)
+        if not m:
+            return GateResult(step["id"], False, _fmt(c.get("fail_missing", "'{row}' has no detail block"), row=task))
+        for f in c["fields"]:
+            if not re.search(rf"^-\s*{re.escape(f)}\s*:", m.group(1), re.M | re.I):
+                return GateResult(
+                    step["id"], False, _fmt(c.get("fail_field", "'{row}' is missing '{field}'"), row=task, field=f)
+                )
+    return GateResult(step["id"], True, f"every {where['equals']} row has its details")
 
 
 def _check_column_values(ws, c, step):
@@ -375,7 +421,8 @@ def _check_rows_covered(ws, c, step):
     src = _read(ws, c["from"])
     rows = table_rows(src) if src is not None else []
     where = c["where"]
-    mc, fc = c["match_column"], c["filled_column"]
+    mc = c["match_column"]
+    cols = c["filled_columns"]
     target_rows = [
         r for r in rows
         if len(r) > abs(where["column"]) - (1 if where["column"] < 0 else 0)
@@ -384,16 +431,17 @@ def _check_rows_covered(ws, c, step):
     plan = _read(ws, c["artifact"])
     prows = table_rows(plan) if plan is not None else []
     pmap = {
-        norm_cell(r[mc]): (r[fc] if len(r) > fc else "")
+        norm_cell(r[mc]): r
         for r in prows if r and len(r) > mc
     }
     for r in target_rows:
         key = norm_cell(r[mc]) if len(r) > mc else ""
-        owner = pmap.get(key)
-        if owner is None:
+        row = pmap.get(key)
+        if row is None:
             return GateResult(step["id"], False, _fmt(c.get("fail_missing", "row not covered: {row}"), row=r[mc]))
-        if not owner.strip() or is_placeholder(owner):
-            return GateResult(step["id"], False, _fmt(c.get("fail_empty", "row has no owner or rule: {row}"), row=r[mc]))
+        for fc in cols:
+            if len(row) <= fc or not row[fc].strip() or is_placeholder(row[fc]):
+                return GateResult(step["id"], False, _fmt(c.get("fail_empty", "row has no owner or rule: {row}"), row=r[mc]))
     return GateResult(step["id"], True, f"every covered row ({len(target_rows)}) has an owner or rule")
 
 
@@ -427,6 +475,8 @@ GATE_CHECKS = {
     "table_rows_exact": _check_table_rows_exact,
     "table_columns": _check_table_columns,
     "column_values": _check_column_values,
+    "column_pattern": _check_column_pattern,
+    "row_details": _check_row_details,
     "checklist_min": _check_checklist_min,
     "log_count": _check_log_count,
     "ratio_min": _check_ratio_min,
