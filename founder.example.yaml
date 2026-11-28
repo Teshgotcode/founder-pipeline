@@ -1,0 +1,11 @@
+# Copy to founder.yaml inside your workspace and adjust.
+name: my-startup
+provider: anthropic        # anthropic | openai-compatible | mock
+model: claude-sonnet-4-5
+base_url:                  # override for proxies or OpenAI-compatible endpoints
+min_testers: 5
+# Scripted replies for provider: mock (returned in order; the last one repeats).
+# The final reply must wrap the artifact between <<<ARTIFACT and ARTIFACT>>>.
+# mock_responses:
+#   - "Question 1: Who has this problem?"
+#   - "<<<ARTIFACT\nDraft artifact\nARTIFACT>>>"
