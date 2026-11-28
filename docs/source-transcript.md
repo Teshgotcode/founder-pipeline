@@ -43,12 +43,12 @@ Details visible in the reel that the transcript does not mention, paraphrased:
 
 - Video: Instagram reel https://www.instagram.com/reel/DgQVPivho5c/ ("Founder's Playbook").
 - The Founder's Playbook: Building an AI-Native Startup (Anthropic, May 2026): https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup. Chapters referenced by this project:
-  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup#the-startup-lifecycle-rebooted-for-2026
-  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup#what-it-means-to-be-a-founder-is-changing
-  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup#idea-stage
-  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup#mvp-stage
-  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup#launch-stage
-  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup#scale-stage
-  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup#same-job-new-rules
+  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup/the-startup-lifecycle-rebooted-for-2026
+  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup/what-it-means-to-be-a-founder-is-changing
+  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup/idea-stage
+  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup/mvp-stage
+  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup/launch-stage
+  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup/scale-stage
+  - https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup/same-job-new-rules
 
 This project is unofficial and not affiliated with or endorsed by Anthropic.

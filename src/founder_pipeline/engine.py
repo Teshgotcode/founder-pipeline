@@ -862,7 +862,7 @@ def _agent_hint(msg: str, stage: str) -> str:
     hints = dict(_AGENT_HINTS)
     if stage == "pre-idea":
         hints[f"founder challenge {stage}"] = (
-            "founder prompt pre-idea, then `founder submit pre-idea <file>`"
+            "founder prompt pre-idea`, then `founder submit pre-idea <file>`"
         )
     else:
         hints[f"founder challenge {stage}"] = (

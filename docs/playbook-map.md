@@ -18,7 +18,7 @@ plus a short pre-mortem.
 
 ## Pre-idea
 
-Sources: reel (opening), playbook chapter what-it-means-to-be-a-founder-is-changing (https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup#what-it-means-to-be-a-founder-is-changing).
+Sources: reel (opening), playbook chapter what-it-means-to-be-a-founder-is-changing (https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup/what-it-means-to-be-a-founder-is-changing).
 
 | Source element | Step | Artifact | Gate |
 | --- | --- | --- | --- |
@@ -27,7 +27,7 @@ Sources: reel (opening), playbook chapter what-it-means-to-be-a-founder-is-chang
 
 ## Stage 1: idea (worth building?)
 
-Sources: reel (idea section), playbook chapter idea-stage (https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup#idea-stage).
+Sources: reel (idea section), playbook chapter idea-stage (https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup/idea-stage).
 
 Video elements:
 
@@ -35,7 +35,7 @@ Video elements:
 | --- | --- | --- | --- |
 | Interview the founder until the problem is concrete: who has it, how often, how badly, what they do now | `idea.interview` | `01-idea/problem.md` | five sections present and concrete; testable hypothesis contains a number |
 | Build a prototype of the one feature the idea depends on, and nothing else | `idea.prototype` | `01-idea/prototype-spec.md`, `01-idea/PROTOTYPE_TASK.md` | exactly one core feature; exclusions listed; acceptance test present |
-| On-screen feature grid (Sign-up, Booking, Billing, Settings, Dashboard, Team invites, Notifications, Search) with only Booking built | `idea.prototype` | `01-idea/prototype-spec.md` | "Explicitly not included" needs at least one bullet per excluded feature |
+| On-screen feature grid (Sign-up, Booking, Billing, Settings, Dashboard, Team invites, Notifications, Search) with only Booking built | `idea.prototype` | `01-idea/prototype-spec.md` | at least one exclusion bullet in "Explicitly not included" |
 | Put the prototype in front of people who have the problem | `idea.test` | `01-idea/prototype-tests.md` | at least five testers in the target profile (configurable) |
 | Before moving on, argue against the next step | `challenge` | `01-idea/challenge.md` | counterarguments answered |
 
@@ -43,21 +43,21 @@ Playbook elements (exit criteria, exercises, pitfalls):
 
 | Source element | Step | Artifact | Gate |
 | --- | --- | --- | --- |
-| Exit criterion 1: the problem is real and specific (who, how often, how severely, what they do now) | `idea.interview`, `idea.verdict` | `01-idea/problem.md`, `01-idea/verdict.md` | interview sections concrete; verdict "Problem real" must be yes with evidence |
-| Exit criterion 2: the solution addresses the validated problem, not an assumed one | `idea.verdict` | `01-idea/verdict.md` | verdict "Solution fits" must be yes with evidence |
-| Exit criterion 3: enough signal that building is a reasoned decision, not faith | `idea.log`, `idea.synthesis`, `idea.test`, `idea.verdict` | `01-idea/interview-log.md`, `01-idea/synthesis-N.md`, `01-idea/prototype-tests.md`, `01-idea/verdict.md` | five confirming interviews plus a synthesis per five; five target-profile testers; "Enough signal" yes |
+| Exit criterion 1: the problem is real and specific (who, how often, how severely, what they do now) | `idea.interview`, `idea.verdict` | `01-idea/problem.md`, `01-idea/verdict.md` | interview sections concrete; verdict "Problem real: yes" (the evidence flag is required by `founder idea verdict`) |
+| Exit criterion 2: the solution addresses the validated problem, not an assumed one | `idea.verdict` | `01-idea/verdict.md` | verdict "Solution fits: yes" (evidence flag required by `founder idea verdict`) |
+| Exit criterion 3: enough signal that building is a reasoned decision, not faith | `idea.log`, `idea.synthesis`, `idea.test`, `idea.verdict` | `01-idea/interview-log.md`, `01-idea/synthesis-N.md`, `01-idea/prototype-tests.md`, `01-idea/verdict.md` | five confirming interviews plus a synthesis per five; five target-profile testers; "Enough signal: yes" (evidence flag required by `founder idea verdict`) |
 | Exercise: founder drafts discovery questions first, then the audit flags leading, future-facing and too-broad questions and rewrites them | `idea.discovery` | `01-idea/interview-guide.md` | target profile, personas and "Question audit" sections present; final questions never ask "would you use/pay/buy" |
 | Exercise: log each interview (persona, last time it happened, workaround, pain), and every five interviews split evidence for and against, with a bias check | `idea.log`, `idea.synthesis` | `01-idea/interview-log.md`, `01-idea/synthesis-N.md` | log counts entries with the problem; synthesis file per five interviews |
 | Exercise: name the riskiest assumptions with "must be true" and "if it fails" | `idea.assumptions` | `01-idea/assumptions.md` | exactly three rows, both columns filled |
 | Exercise: map competitors in tiers and argue why each is a real threat; mine unresolved complaints from reviews | `idea.competitors` | `01-idea/competitors.md` | each tier has an entry; unresolved complaints section present |
 | Exercise: size the market with stated assumptions, mark trends, capture the user's own words | `idea.market` | `01-idea/market.md` | TAM/SAM/SOM and user language sections; exactly three trends marked tailwind or headwind |
-| Pitfall: building is not validating (a prototype existing is not evidence) | `idea.test`, `challenge` | `01-idea/prototype-tests.md`, `01-idea/challenge.md` | five real testers; challenge names the pitfall |
-| Pitfall: premature scaling (keep sense-making ahead of building) | `challenge` | `01-idea/challenge.md` | stage pitfalls argued explicitly |
-| Pitfall: loss of objectivity (the agent is a confirmation-bias engine unless pointed the other way) | `idea.competitors`, `idea.synthesis`, `challenge` | `01-idea/competitors.md`, `01-idea/synthesis-N.md`, `01-idea/challenge.md` | competitors argued as threats; "Evidence challenging" section required |
+| Pitfall: building is not validating (a prototype existing is not evidence) | `idea.test`, `challenge` | `01-idea/prototype-tests.md`, `01-idea/challenge.md` | five real testers; challenge counterarguments answered |
+| Pitfall: premature scaling (keep sense-making ahead of building) | `challenge` | `01-idea/challenge.md` | challenge counterarguments answered (the challenge prompt names the pitfalls) |
+| Pitfall: loss of objectivity (the agent is a confirmation-bias engine unless pointed the other way) | `idea.competitors`, `idea.synthesis`, `challenge` | `01-idea/competitors.md`, `01-idea/synthesis-N.md`, `01-idea/challenge.md` | competitors argued as threats; one synthesis file per five interviews (the prompt requires the "Evidence challenging" section) |
 
 ## Stage 2: mvp (what to build first?)
 
-Sources: reel (mvp section), playbook chapter mvp-stage (https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup#mvp-stage).
+Sources: reel (mvp section), playbook chapter mvp-stage (https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup/mvp-stage).
 
 Video elements:
 
@@ -78,13 +78,13 @@ Playbook elements:
 | Exercise: set activation criteria, retention benchmarks and Day 7 / Day 30 targets before launch, and name the false positives | `mvp.metrics` | `02-mvp/measurement.md` | Day 7 and Day 30 sections contain numbers; adversarial-case section present |
 | Exercise: structured intake for bugs and feature requests, synthesised weekly, founder reads it first | `mvp.feedback` | `02-mvp/feedback-intake.md` | bug, feature and synthesis sections present |
 | Exercise: after stalled iterations, diagnose segment, positioning and product before deciding to adjust, pivot or restart | `mvp.pivot` | `02-mvp/pivot-diagnostic.md` | segments, positioning, what-must-be-true and decision sections present |
-| Pitfall: false PMF (friends, investor portfolio, a single spike) | `mvp.pmf`, `challenge` | `02-mvp/pmf-survey.md`, `02-mvp/challenge.md` | signals need observable evidence; challenge names the pitfall |
+| Pitfall: false PMF (friends, investor portfolio, a single spike) | `mvp.pmf`, `challenge` | `02-mvp/pmf-survey.md`, `02-mvp/challenge.md` | signals need observable evidence; challenge counterarguments answered |
 | Pitfall: zero-friction scope creep | `mvp.scope`, `challenge` | `02-mvp/scope.md` | amendment criteria required before anything is added |
 | Pitfall: insecure by inexperience | `mvp.security`, `challenge` | `02-mvp/security-review.md` | open findings block advance |
 
 ## Stage 3: launch (which processes are you skipping?)
 
-Sources: reel (launch section), playbook chapter launch-stage (https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup#launch-stage).
+Sources: reel (launch section), playbook chapter launch-stage (https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup/launch-stage).
 
 Video elements:
 
@@ -102,24 +102,24 @@ Playbook elements:
 
 | Source element | Step | Artifact | Gate |
 | --- | --- | --- | --- |
-| Exit criterion 1: repeatable channel-driven growth with CAC, LTV and payback known | `launch.growth` | `03-launch/growth.md` | at least one channel with all three numbers (estimates marked) |
+| Exit criterion 1: repeatable channel-driven growth with CAC, LTV and payback known | `launch.growth` | `03-launch/growth.md` | at least one channel row with numeric CAC, LTV and payback |
 | Exit criterion 2: the product handles production workloads | `launch.compliance` | `03-launch/compliance.md` | frameworks, remediation sequence, review docs and owner present |
 | Exit criterion 3: operations run without founder bottlenecks | `launch.founder_load` | `03-launch/founder-load.md` | at least five rows with valid categories; every automate row has trigger, decision rules, output and destination |
 | Exercise: review technical debt, test gaps and refactors, sequenced against releases; record MVP-era decisions in CLAUDE.md | `launch.tech_debt` | `03-launch/tech-debt.md` | typed rows with valid sequencing; CLAUDE.md note present |
-| Pitfall: technical debt comes due | `launch.tech_debt`, `challenge` | `03-launch/tech-debt.md`, `03-launch/challenge.md` | sequenced fixes; pitfall argued |
+| Pitfall: technical debt comes due | `launch.tech_debt`, `challenge` | `03-launch/tech-debt.md`, `03-launch/challenge.md` | typed rows with valid sequencing; challenge counterarguments answered |
 | Pitfall: the founder becomes the bottleneck (hour-decisions take a week) | `launch.founder_load`, `challenge` | `03-launch/founder-load.md` | audit covers recurring tasks, decisions and memory-only workflows |
 | Pitfall: security and compliance are no longer deferrable | `launch.compliance`, `challenge` | `03-launch/compliance.md` | enterprise-review documentation listed |
 | Pitfall: expansion before ready | `challenge` | `03-launch/challenge.md` | stage pitfalls argued explicitly |
 
 ## Stage 4: scale (does it hold up without you?)
 
-Sources: reel (scale section), playbook chapter scale-stage (https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup#scale-stage).
+Sources: reel (scale section), playbook chapter scale-stage (https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup/scale-stage).
 
 Video elements:
 
 | Source element | Step | Artifact | Gate |
 | --- | --- | --- | --- |
-| Map every decision and approval that still goes through the founder | `scale.map` | `04-scale/decisions.md` | at least five rows with stable IDs, valid types and approver |
+| Map every decision and approval that still goes through the founder | `scale.map` | `04-scale/decisions.md` | at least five rows with stable IDs, valid types and a yes/no stall answer |
 | On-screen decision map nodes around "You": approve the hire, vendor contract, pricing change, roadmap, launch date, refund policy, offer letter, ship v2 | `scale.map` | `04-scale/decisions.md` | the prompt seeds these as categories to probe, never as answers |
 | Which of them would stall if you were away for a full week | `scale.map`, `scale.away_week`, `scale.delegation_plan` | `04-scale/decisions.md`, `04-scale/away-week.md`, `04-scale/delegation-plan.md` | last column is yes or no; every yes row gets an owner or rule |
 
@@ -128,16 +128,16 @@ Playbook elements:
 | Source element | Step | Artifact | Gate |
 | --- | --- | --- | --- |
 | Exit criterion: sustainable as the founder steps back | `scale.away_week`, `scale.delegation_plan` | `04-scale/away-week.md`, `04-scale/delegation-plan.md` | every yes-row decision covered by new owner or rule, handoff criteria, escalation path and exception handling |
-| Exit criterion: systematic, auditable growth | `scale.gtm` | `04-scale/gtm.md` | segmentation, messaging and sales playbook with a named runner per motion |
+| Exit criterion: systematic, auditable growth | `scale.gtm` | `04-scale/gtm.md` | segmentation, messaging and sales playbook sections present |
 | Exit criterion: governance satisfies demanding reviewers | `scale.enterprise` | `04-scale/enterprise-readiness.md` | three demanding prospects, their procurement expectations, gaps and sequenced work |
 | Exit criterion: a good answer to the incumbent copy test | `scale.moat` | `04-scale/moat.md` | incumbent copy test section present with an answer |
 | Exercise: codify recurring founder workflows as reusable skills, so delegation is neither too fast nor too slow | `scale.knowledge` | `04-scale/skills.md` | at least three skills, each with trigger, steps and owner |
 | Exercise: audit the top customers for automations, integrations, team workflows and switching costs; name the deepest lock-in patterns | `scale.lockin` | `04-scale/lockin-audit.md` | artifact states "Customers today: N"; rows must reach the smaller of ten and N |
 | Exercise: edge cases a generic competitor gets wrong become tests; three behavioural patterns form a data flywheel; write the one-page moat narrative | `scale.moat` | `04-scale/moat.md` | edge-case list, exactly three flywheel patterns, narrative and copy test present |
-| Pitfall: delegating too fast (context lost) or too slow (bottleneck) | `scale.knowledge`, `scale.delegation_plan`, `challenge` | `04-scale/skills.md`, `04-scale/delegation-plan.md` | knowledge codified and handoffs pressure-tested |
-| Pitfall: scaling technical ops and org functions | `scale.knowledge`, `challenge` | `04-scale/skills.md` | owners named beyond the founder |
-| Pitfall: the GTM ceiling (flattening curves, rising CAC, pipeline that only moves with the founder) | `scale.gtm`, `challenge` | `04-scale/gtm.md` | each motion has a named runner |
+| Pitfall: delegating too fast (context lost) or too slow (bottleneck) | `scale.knowledge`, `scale.delegation_plan`, `challenge` | `04-scale/skills.md`, `04-scale/delegation-plan.md` | at least three codified skills; every yes-row decision covered |
+| Pitfall: scaling technical ops and org functions | `scale.knowledge`, `challenge` | `04-scale/skills.md` | owner column filled for every codified skill |
+| Pitfall: the GTM ceiling (flattening curves, rising CAC, pipeline that only moves with the founder) | `scale.gtm`, `challenge` | `04-scale/gtm.md` | segmentation, messaging and sales playbook present; at least three motions in the who-runs-what table |
 
 ## Closing chapter
 
-Playbook chapter same-job-new-rules (https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup#same-job-new-rules): the founder's job shifts from doing the work to judging direction, and the agent does the drafting, research and operations. In this pipeline that split is structural: the founder answers, decides and responds to challenges; the agent interviews, writes artifacts and hands builds to a coding agent.
+Playbook chapter same-job-new-rules (https://claude.com/resources/guides/the-founders-playbook-building-an-ai-native-startup/same-job-new-rules): the founder's job shifts from doing the work to judging direction, and the agent does the drafting, research and operations. In this pipeline that split is structural: the founder answers, decides and responds to challenges; the agent interviews, writes artifacts and hands builds to a coding agent.
