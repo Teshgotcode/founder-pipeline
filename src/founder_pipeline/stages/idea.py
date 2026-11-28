@@ -11,7 +11,7 @@ from rich.console import Console
 from ..gates import STAGE_GATES, GateResult, bullets, section
 from ..llm import build_llm
 from ..session import load_answers, run_session
-from ..state import find_workspace, load_config, stage_dir
+from ..state import load_config, require_workspace, stage_dir
 
 idea_app = typer.Typer(help="Idea stage: interview, prototype, user tests.", no_args_is_help=True)
 console = Console()
@@ -26,11 +26,7 @@ PLACEHOLDERS = {"tbd", "todo", "placeholder", "n/a", "..."}
 
 
 def _ws(workspace: Path | None) -> Path:
-    ws = workspace or find_workspace()
-    if ws is None:
-        console.print("[red]Not in a founder workspace (no founder.yaml). Run `founder init`.[/]")
-        raise typer.Exit(1)
-    return ws
+    return require_workspace(workspace)
 
 
 def _answers(answers_file: Path | None) -> list[str] | None:

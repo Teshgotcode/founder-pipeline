@@ -1,5 +1,6 @@
 {
   "name": "founder-pipeline",
+  "description": "The Founder's Playbook as an agent skill and CLI pipeline.",
   "owner": {
     "name": "Teshgotcode"
   },

@@ -16,7 +16,7 @@ from .stages.idea import idea_app
 from .stages.launch import launch_app
 from .stages.mvp import mvp_app
 from .stages.scale import scale_app
-from .state import STAGES, find_workspace, init_workspace, load_state, save_state
+from .state import STAGES, init_workspace, load_state, require_workspace, save_state
 
 app = typer.Typer(help="The Founder's Playbook as a pipeline.", no_args_is_help=True)
 app.add_typer(idea_app, name="idea")
@@ -28,12 +28,8 @@ console = Console()
 WorkspaceOption = typer.Option(None, "--workspace", "-w", help="Workspace directory (default: walk up from cwd).")
 
 
-def _resolve(workspace: Path | None) -> Path:
-    ws = workspace or find_workspace()
-    if ws is None:
-        console.print("[red]Not in a founder workspace (no founder.yaml). Run `founder init`.[/]")
-        raise typer.Exit(1)
-    return ws
+def _resolve(workspace: Path | None, json_output: bool = False) -> Path:
+    return require_workspace(workspace, json_output=json_output)
 
 
 def _current_stage(state: dict) -> str:
@@ -135,7 +131,7 @@ def challenge(stage: str = typer.Argument(None, help="pre-idea, idea, mvp, launc
 def next_cmd(json_output: bool = typer.Option(False, "--json", help="Emit the next action as JSON."),
              workspace: Path = WorkspaceOption):
     """Print the single next action, from state.json plus the files on disk."""
-    ws = _resolve(workspace)
+    ws = _resolve(workspace, json_output)
     info = next_action(ws)
     if json_output:
         print(json.dumps(info, indent=2))

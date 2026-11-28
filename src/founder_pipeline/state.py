@@ -59,6 +59,19 @@ def find_workspace(start: Path | None = None) -> Path | None:
     return None
 
 
+def require_workspace(workspace: Path | None = None, json_output: bool = False) -> Path:
+    ws = find_workspace(workspace)
+    if ws is None:
+        start = (workspace or Path.cwd()).resolve()
+        hint = 'founder init <dir> --name "<name>"'
+        if json_output:
+            print(json.dumps({"error": f"No founder workspace found (looked from {start} upward).", "hint": hint}))
+        else:
+            print(f"No founder workspace found (looked from {start} upward). Run: {hint}")
+        raise SystemExit(2)
+    return ws
+
+
 def load_config(ws: Path) -> dict:
     return yaml.safe_load((ws / "founder.yaml").read_text()) or {}
 
